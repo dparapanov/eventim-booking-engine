@@ -1,0 +1,32 @@
+# Local development dependencies.
+#
+# Started automatically by `./gradlew :services:<svc>:bootRun` via Spring Boot's
+# docker-compose support (start_only: it is never torn down under you), or by
+# hand with `make dev-up`.
+#
+# The `org.springframework.boot.ignore` label stops Boot from injecting its own
+# service connection, so each service keeps the explicit datasource URL from its
+# application.yaml and therefore its own logical database.
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: eventim-postgres
+    labels:
+      org.springframework.boot.ignore: "true"
+    environment:
+      POSTGRES_USER: eventim
+      POSTGRES_PASSWORD: eventim
+      POSTGRES_DB: booking
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./scripts/lib/postgres-init.sql:/docker-entrypoint-initdb.d/10-databases.sql:ro
+      - eventim-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U eventim -d booking"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  eventim-pgdata:

@@ -1,0 +1,25 @@
+# Gradle
+.gradle/
+build/
+!gradle/wrapper/gradle-wrapper.jar
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+
+# OS
+.DS_Store
+
+# Local overrides
+*.local
+.env
+local.properties
+
+# Generated local platform state (registry TLS material)
+.local/
+
+# kbld / imgpkg lock files are generated during PUBLISH
+.imgpkg/bundle.lock.yml
+**/*.lock.yml
