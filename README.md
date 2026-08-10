@@ -44,17 +44,21 @@ a database per service, and Spring Boot's docker-compose support starts it on
 
 | | Booking | Payment |
 | --- | --- | --- |
-| Local port (`bootRun`) | 8080 | 8081 |
+| URL | `http://localhost:18080` | `http://localhost:18081` |
 | Database | `booking` | `payment` |
+| Port inside the container | 8080 | 8081 |
 | In-cluster NodePort | 30080 → host 18080 | 30081 → host 18081 |
+
+The URL is the same whether a service is running locally via `bootRun` or
+deployed to the cluster, so curl commands and demo scripts don't change.
 
 The two services share a Postgres *container* but never a schema, so they stay
 independently deployable while the demo stays a single container.
 
-The cluster publishes on 18080/18081 rather than 8080/8081, which are the most
-contended ports on a developer machine. `cluster-up.sh` checks them before
-creating the cluster and names the offending container if one is taken;
-override with `BOOKING_HOST_PORT` / `PAYMENT_HOST_PORT`.
+18080/18081 rather than 8080/8081, which are the most contended ports on a
+developer machine. `cluster-up.sh` checks them before creating the cluster and
+names the offending container if one is taken; override with
+`BOOKING_HOST_PORT` / `PAYMENT_HOST_PORT`.
 
 ## Layout
 
