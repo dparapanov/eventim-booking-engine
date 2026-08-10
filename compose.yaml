@@ -2,7 +2,7 @@
 #
 # Started automatically by `./gradlew :services:<svc>:bootRun` via Spring Boot's
 # docker-compose support (start_only: it is never torn down under you), or by
-# hand with `make dev-up`.
+# hand with `docker compose up -d`.
 #
 # The `org.springframework.boot.ignore` label stops Boot from injecting its own
 # service connection, so each service keeps the explicit datasource URL from its

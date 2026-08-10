@@ -101,7 +101,7 @@ require_free_ports() {
 
   Free the port, or pick different ones:
 
-    BOOKING_HOST_PORT=28080 PAYMENT_HOST_PORT=28081 make cluster-up
+    BOOKING_HOST_PORT=28080 PAYMENT_HOST_PORT=28081 ./scripts/cluster-up.sh
 
 EOF
     exit 1

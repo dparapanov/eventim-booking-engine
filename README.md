@@ -28,19 +28,27 @@ brew install ytt kbld kapp imgpkg vendir kctrl kind kubernetes-cli
 ## Quick start
 
 ```bash
-make help             # every available target
-make check            # compile + test both services
-make run-booking      # starts Postgres via compose, then the service
-make cluster-up       # registry + 3-node kind cluster + kapp-controller
-make verify-platform  # prove push -> fetch -> ytt -> kbld -> kapp works
-make setup            # the full deliverable path (build/publish/deploy: Phases 5-7)
+./gradlew build                          # compile and test both services
+./gradlew :services:booking-service:bootRun   # run it (starts Postgres too)
+
+./scripts/cluster-up.sh          # registry + 3-node kind cluster + kapp-controller
+./scripts/verify-platform.sh     # prove push -> fetch -> ytt -> kbld -> kapp works
+./scripts/setup.sh               # the full deliverable path (Phases 5-7)
+./scripts/cluster-down.sh        # tear the cluster down
+```
+
+Two commands worth knowing when something looks wrong:
+
+```bash
+kubectl get packagerepositories,packageinstalls,pods -n eventim   # what is deployed
+curl -sk https://localhost:5001/v2/_catalog                       # what was published
 ```
 
 ## Development loop
 
 Local iteration never touches Kubernetes. `compose.yaml` runs one Postgres with
 a database per service, and Spring Boot's docker-compose support starts it on
-`bootRun`, so a change is one `make run-booking` away.
+`bootRun`, so a change is one command away — or one click from IntelliJ.
 
 | | Booking | Payment |
 | --- | --- | --- |
@@ -55,9 +63,9 @@ deployed to the cluster, so curl commands and demo scripts don't change.
 The two services share a Postgres *container* but never a schema, so they stay
 independently deployable while the demo stays a single container.
 
-18080/18081 rather than 8080/8081, which are the most contended ports on a
-developer machine. `cluster-up.sh` checks them before creating the cluster and
-names the offending container if one is taken; override with
+The ports are 18080/18081 rather than 8080/8081, which are the most contended
+ports on a developer machine. `cluster-up.sh` checks them before creating the
+cluster and names the offending container if one is taken; override with
 `BOOKING_HOST_PORT` / `PAYMENT_HOST_PORT`.
 
 ## Layout

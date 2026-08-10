@@ -17,4 +17,10 @@ during the PUBLISH stage of `scripts/setup.sh`:
 `metadata.yml` above so that applying a single resource makes all of them
 discoverable in-cluster (`kubectl get packages`).
 
+Carvel's own convention names these directories after the fully-qualified
+package name and the CR file after its version (`booking.eventim.io/0.1.0.yml`).
+kapp-controller reads every YAML in the bundle regardless of filename, so that
+naming is convention rather than a requirement, and plain component names are
+easier to follow here.
+
 Landing in Phase 6. Directories are placeholders until then.

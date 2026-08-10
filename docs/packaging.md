@@ -75,6 +75,6 @@ maintaining two paths.
 
 ## Verifying the platform
 
-`make verify-platform` pushes a throwaway bundle, has kapp-controller fetch and
+`./scripts/verify-platform.sh` pushes a throwaway bundle, has kapp-controller fetch and
 deploy it, asserts the result, and cleans up. Run it after any change to the
 cluster scripts — it isolates platform faults from packaging faults.
