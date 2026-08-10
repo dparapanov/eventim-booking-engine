@@ -75,6 +75,7 @@ services/          Spring Boot sources, one Gradle subproject each
 packages/          Carvel Package CRs, ytt templates, kbld config  (build-time)
 installs/          PackageInstall CRs and values                   (deploy-time)
 scripts/           setup.sh and the local platform lifecycle
+specs/             implementation plan and open decisions
 docs/              design notes and decision records
 ```
 
@@ -102,6 +103,8 @@ TLS, since kapp-controller's fetcher has no plain-HTTP mode. See
 [docs/packaging.md](docs/packaging.md).
 
 ## Roadmap
+
+Full plan, open questions and cut list: [specs/plan.md](specs/plan.md).
 
 | Phase | Scope | State |
 | --- | --- | --- |
