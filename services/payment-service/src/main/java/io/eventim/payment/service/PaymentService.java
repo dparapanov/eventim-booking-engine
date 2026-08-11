@@ -29,7 +29,7 @@ public class PaymentService {
         Payment stored = payments.findByReservationId(reservationId)
                 .orElseThrow(() -> new IllegalStateException(
                         "payment vanished after insert for reservation " + reservationId));
-        return new Recorded<>(stored, inserted == 1);
+        return Recorded.<Payment>builder().value(stored).created(inserted == 1).build();
     }
 
     @Transactional
@@ -46,6 +46,6 @@ public class PaymentService {
         Refund stored = refunds.findByPaymentId(payment.getId())
                 .orElseThrow(() -> new IllegalStateException(
                         "refund vanished after insert for payment " + payment.getId()));
-        return new Recorded<>(stored, inserted == 1);
+        return Recorded.<Refund>builder().value(stored).created(inserted == 1).build();
     }
 }

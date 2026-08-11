@@ -3,10 +3,12 @@ package io.eventim.booking.api;
 import io.eventim.booking.domain.Reservation;
 import io.eventim.booking.domain.ReservationStatus;
 import io.eventim.booking.domain.Seat;
+import lombok.Builder;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
+@Builder
 public record ReservationResponseDTO(
         UUID reservationId,
         UUID eventId,
@@ -15,20 +17,25 @@ public record ReservationResponseDTO(
         Instant expiresAt,
         List<SeatResponseDTO> seats,
         long totalMinor,
-        String currency) {
+        String currency,
+        String paymentId) {
 
-    public static ReservationResponseDTO of(Reservation reservation, List<Seat> seats, Instant now) {
-        List<SeatResponseDTO> views = seats.stream().map(seat -> SeatResponseDTO.of(seat, now)).toList();
-        long total = seats.stream().mapToLong(Seat::getPriceMinor).sum();
-        String currency = seats.isEmpty() ? null : seats.getFirst().getCurrency();
-        return new ReservationResponseDTO(
-                reservation.getId(),
-                reservation.getEventId(),
-                reservation.getCustomerRef(),
-                reservation.getStatus(),
-                reservation.getExpiresAt(),
-                views,
-                total,
-                currency);
+    public static ReservationResponseDTO of(Reservation reservation, List<Seat> covered, Instant now) {
+        List<SeatResponseDTO> seats = covered.stream()
+                .map(seat -> SeatResponseDTO.of(seat, now))
+                .toList();
+        long total = covered.stream().mapToLong(Seat::getPriceMinor).sum();
+        String currency = covered.isEmpty() ? null : covered.getFirst().getCurrency();
+        return ReservationResponseDTO.builder()
+                .reservationId(reservation.getId())
+                .eventId(reservation.getEventId())
+                .customerRef(reservation.getCustomerRef())
+                .status(reservation.getStatus())
+                .expiresAt(reservation.getExpiresAt())
+                .seats(seats)
+                .totalMinor(total)
+                .currency(currency)
+                .paymentId(reservation.getPaymentId())
+                .build();
     }
 }

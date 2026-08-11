@@ -6,9 +6,6 @@ spring:
     username: ${DB_USERNAME:eventim}
     password: ${DB_PASSWORD:eventim}
     hikari:
-      # Requests beyond this queue for a connection rather than being rejected,
-      # which is what bounds concurrency at the database when a seat is hot.
-      # Kept well under Postgres' default 100 so several replicas can coexist.
       maximum-pool-size: ${DB_POOL_SIZE:20}
   jpa:
     open-in-view: false
@@ -19,8 +16,6 @@ spring:
     locations: classpath:db/migration
   docker:
     compose:
-      # Resolved against the working directory, which both `./gradlew bootRun` and
-      # an IDE run configuration set to the repo root. Shared by both services.
       file: compose.yaml
       lifecycle-management: start_only
 
@@ -41,7 +36,13 @@ management:
 
 eventim:
   booking:
-    # Hold TTL required by the assignment brief.
     hold-ttl: 5m
     payment:
       base-url: ${PAYMENT_SERVICE_URL:http://localhost:8081}
+      connect-timeout: 2s
+      read-timeout: 10s
+    reconciler:
+      interval: 10s
+      grace: 30s
+      max-attempts: 5
+      batch-size: 50

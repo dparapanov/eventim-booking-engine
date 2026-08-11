@@ -32,6 +32,25 @@ public interface SeatRepository extends JpaRepository<Seat, UUID> {
                    @Param("reservationId") UUID reservationId,
                    @Param("heldUntil") Instant heldUntil);
 
+    @Modifying(clearAutomatically = true)
+    @Query(value = """
+            UPDATE seat
+               SET status = 'BOOKED', held_until = NULL
+             WHERE held_by = :reservationId
+               AND status = 'HELD'
+               AND held_until >= now()
+            """, nativeQuery = true)
+    int bookSeats(@Param("reservationId") UUID reservationId);
+
+    @Modifying(clearAutomatically = true)
+    @Query(value = """
+            UPDATE seat
+               SET status = 'AVAILABLE', held_by = NULL, held_until = NULL
+             WHERE held_by = :reservationId
+               AND status = 'HELD'
+            """, nativeQuery = true)
+    int releaseSeats(@Param("reservationId") UUID reservationId);
+
     @Query(value = "SELECT now()", nativeQuery = true)
     Instant databaseNow();
 

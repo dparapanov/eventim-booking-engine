@@ -14,8 +14,6 @@ spring:
     locations: classpath:db/migration
   docker:
     compose:
-      # Resolved against the working directory, which both `./gradlew bootRun` and
-      # an IDE run configuration set to the repo root. Shared by both services.
       file: compose.yaml
       lifecycle-management: start_only
 
@@ -36,5 +34,4 @@ management:
 
 eventim:
   payment:
-    # Upper bound on X-Simulate-Delay-Ms so a test header cannot pin a thread forever.
     max-simulated-delay: 30s

@@ -99,9 +99,11 @@ class BookingControllerTest {
 
         String body = mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new CreateReservationRequestDTO(
-                                DEMO_EVENT, seatIds.stream().map(UUID::fromString).toList(),
-                                "customer-1"))))
+                        .content(json.writeValueAsString(CreateReservationRequestDTO.builder()
+                                .eventId(DEMO_EVENT)
+                                .seatIds(seatIds.stream().map(UUID::fromString).toList())
+                                .customerRef("customer-1")
+                                .build())))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("HELD"))
                 .andExpect(jsonPath("$.seats", hasSize(2)))
@@ -123,15 +125,20 @@ class BookingControllerTest {
 
         mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new CreateReservationRequestDTO(
-                                DEMO_EVENT, List.of(UUID.fromString(taken)), "customer-1"))))
+                        .content(json.writeValueAsString(CreateReservationRequestDTO.builder()
+                                .eventId(DEMO_EVENT)
+                                .seatIds(List.of(UUID.fromString(taken)))
+                                .customerRef("customer-1")
+                                .build())))
                 .andExpect(status().isCreated());
 
         mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new CreateReservationRequestDTO(
-                                DEMO_EVENT, seatIds.stream().map(UUID::fromString).toList(),
-                                "customer-2"))))
+                        .content(json.writeValueAsString(CreateReservationRequestDTO.builder()
+                                .eventId(DEMO_EVENT)
+                                .seatIds(seatIds.stream().map(UUID::fromString).toList())
+                                .customerRef("customer-2")
+                                .build())))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.title").value("Seats unavailable"))
                 .andExpect(jsonPath("$.unavailableSeatIds", hasSize(1)))
@@ -145,8 +152,11 @@ class BookingControllerTest {
 
         mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new CreateReservationRequestDTO(
-                                DEMO_EVENT, List.of(UUID.fromString(seatId)), "customer-1"))))
+                        .content(json.writeValueAsString(CreateReservationRequestDTO.builder()
+                                .eventId(DEMO_EVENT)
+                                .seatIds(List.of(UUID.fromString(seatId)))
+                                .customerRef("customer-1")
+                                .build())))
                 .andExpect(status().isCreated());
 
         jdbc.update("UPDATE seat SET held_until = now() - interval '1 second' WHERE id = ?::uuid",
@@ -171,8 +181,11 @@ class BookingControllerTest {
     void rejectsEmptyRequest() throws Exception {
         mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new CreateReservationRequestDTO(
-                                DEMO_EVENT, List.of(), "customer-1"))))
+                        .content(json.writeValueAsString(CreateReservationRequestDTO.builder()
+                                .eventId(DEMO_EVENT)
+                                .seatIds(List.of())
+                                .customerRef("customer-1")
+                                .build())))
                 .andExpect(status().isBadRequest());
     }
 
