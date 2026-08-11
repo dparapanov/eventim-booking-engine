@@ -12,19 +12,24 @@ import java.util.UUID;
 public class SeatsUnavailableException extends RuntimeException {
 
     private final List<UUID> requestedSeatIds;
-    private final int claimed;
+    private final List<UUID> unavailableSeatIds;
 
-    public SeatsUnavailableException(List<UUID> requestedSeatIds, int claimed) {
-        super("claimed %d of %d requested seats".formatted(claimed, requestedSeatIds.size()));
+    public SeatsUnavailableException(List<UUID> requestedSeatIds, List<UUID> unavailableSeatIds) {
+        super("%d of %d requested seats are unavailable"
+                .formatted(unavailableSeatIds.size(), requestedSeatIds.size()));
         this.requestedSeatIds = List.copyOf(requestedSeatIds);
-        this.claimed = claimed;
+        this.unavailableSeatIds = List.copyOf(unavailableSeatIds);
     }
 
     public List<UUID> getRequestedSeatIds() {
         return requestedSeatIds;
     }
 
-    public int getClaimed() {
-        return claimed;
+    /**
+     * The seats that blocked the request. May be empty if a requested id does not
+     * belong to the event at all, which fails the same way.
+     */
+    public List<UUID> getUnavailableSeatIds() {
+        return unavailableSeatIds;
     }
 }

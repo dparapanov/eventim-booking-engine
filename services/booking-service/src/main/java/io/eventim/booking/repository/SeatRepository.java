@@ -57,8 +57,41 @@ public interface SeatRepository extends JpaRepository<Seat, UUID> {
      * replicas running, clock skew between pods would otherwise let two of them
      * disagree about whether a hold has lapsed. One database, one clock.
      */
-    @Query(value = "SELECT now() + (:ttlSeconds * interval '1 second')", nativeQuery = true)
-    Instant deadlineFromNow(@Param("ttlSeconds") long ttlSeconds);
+    /**
+     * The database's clock. Read endpoints use it so that what the API reports as
+     * available matches exactly what the acquisition query would accept.
+     */
+    @Query(value = "SELECT now()", nativeQuery = true)
+    Instant databaseNow();
 
     List<Seat> findByHeldBy(UUID reservationId);
+
+    /**
+     * Which of the requested seats blocked the request, so a rejection can name
+     * them instead of just counting them. Only runs on the failure path.
+     *
+     * <p>Runs after a partial claim, inside the transaction that is about to roll
+     * back, so it must ignore the seats this attempt already took — otherwise it
+     * would report the caller's own seats as unavailable.
+     */
+    @Query(value = """
+            SELECT id FROM seat
+             WHERE event_id = :eventId
+               AND id IN (:seatIds)
+               AND held_by IS DISTINCT FROM :reservationId
+               AND NOT (status = 'AVAILABLE'
+                        OR (status = 'HELD' AND held_until < now()))
+            """, nativeQuery = true)
+    List<UUID> findUnavailableIds(@Param("eventId") UUID eventId,
+                                  @Param("seatIds") Collection<UUID> seatIds,
+                                  @Param("reservationId") UUID reservationId);
+
+    /** Seats covered by a reservation, regardless of who currently holds them. */
+    @Query(value = """
+            SELECT s.* FROM seat s
+              JOIN reservation_seat rs ON rs.seat_id = s.id
+             WHERE rs.reservation_id = :reservationId
+             ORDER BY s.section, s.row_label, s.number
+            """, nativeQuery = true)
+    List<Seat> findByReservationId(@Param("reservationId") UUID reservationId);
 }
