@@ -2,6 +2,7 @@ package io.eventim.booking.api;
 
 import io.eventim.booking.service.ReservationService;
 import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -15,27 +16,24 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/v1")
+@RequiredArgsConstructor
 public class BookingController {
 
     private final ReservationService reservations;
 
-    public BookingController(ReservationService reservations) {
-        this.reservations = reservations;
-    }
-
     @GetMapping("/events/{eventId}/seats")
-    public List<SeatView> seats(@PathVariable UUID eventId) {
+    public List<SeatResponseDTO> seats(@PathVariable UUID eventId) {
         return reservations.availability(eventId);
     }
 
     @PostMapping("/reservations")
     @ResponseStatus(HttpStatus.CREATED)
-    public ReservationView reserve(@Valid @RequestBody CreateReservationRequest request) {
+    public ReservationResponseDTO reserve(@Valid @RequestBody CreateReservationRequestDTO request) {
         return reservations.hold(request.eventId(), request.seatIds(), request.customerRef());
     }
 
     @GetMapping("/reservations/{reservationId}")
-    public ReservationView reservation(@PathVariable UUID reservationId) {
+    public ReservationResponseDTO reservation(@PathVariable UUID reservationId) {
         return reservations.find(reservationId);
     }
 }

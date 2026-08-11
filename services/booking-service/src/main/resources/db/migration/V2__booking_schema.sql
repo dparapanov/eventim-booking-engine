@@ -32,8 +32,6 @@ CREATE TABLE seat (
     status      text       NOT NULL,
     held_by     uuid       REFERENCES reservation (id),
     held_until  timestamptz,
-    -- Also the index behind the availability listing: the columns are the filter
-    -- plus the sort order, so the query needs no separate sort step.
     CONSTRAINT seat_position_unique UNIQUE (event_id, section, row_label, number),
     CONSTRAINT seat_hold_consistent CHECK (
         (status = 'HELD' AND held_by IS NOT NULL AND held_until IS NOT NULL)
@@ -41,12 +39,11 @@ CREATE TABLE seat (
 );
 
 CREATE TABLE reservation_seat (
+    id             uuid   PRIMARY KEY,
     reservation_id uuid   NOT NULL REFERENCES reservation (id) ON DELETE CASCADE,
     seat_id        uuid   NOT NULL REFERENCES seat (id),
-    -- Price captured at hold time, so a later price change does not rewrite what
-    -- the customer agreed to.
     price_minor    bigint NOT NULL,
-    PRIMARY KEY (reservation_id, seat_id)
+    CONSTRAINT reservation_seat_unique UNIQUE (reservation_id, seat_id)
 );
 
 CREATE INDEX reservation_status_attempt_idx ON reservation (status, last_attempt_at);

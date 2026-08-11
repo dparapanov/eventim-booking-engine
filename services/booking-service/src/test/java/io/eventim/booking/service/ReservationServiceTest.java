@@ -5,7 +5,7 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import io.eventim.booking.TestcontainersConfiguration;
 import io.eventim.booking.domain.Event;
-import io.eventim.booking.api.ReservationView;
+import io.eventim.booking.api.ReservationResponseDTO;
 import io.eventim.booking.domain.Seat;
 import io.eventim.booking.domain.SeatStatus;
 import io.eventim.booking.repository.EventRepository;
@@ -61,12 +61,25 @@ class ReservationServiceTest {
         jdbc.update("DELETE FROM event");
 
         eventId = UUID.randomUUID();
-        events.save(new Event(eventId, "Test Event", "Test Arena",
-                Instant.now().plus(30, ChronoUnit.DAYS)));
+        events.save(Event.builder()
+                .id(eventId)
+                .name("Test Event")
+                .venue("Test Arena")
+                .startsAt(Instant.now().plus(30, ChronoUnit.DAYS))
+                .build());
 
         List<Seat> created = new ArrayList<>();
         for (int i = 1; i <= 10; i++) {
-            created.add(new Seat(UUID.randomUUID(), eventId, "A", "1", i, 5000L, "EUR"));
+            created.add(Seat.builder()
+                    .id(UUID.randomUUID())
+                    .eventId(eventId)
+                    .section("A")
+                    .rowLabel("1")
+                    .number(i)
+                    .priceMinor(5000L)
+                    .currency("EUR")
+                    .status(SeatStatus.AVAILABLE)
+                    .build());
         }
         seats.saveAll(created);
         seatIds = created.stream().map(Seat::getId).toList();
@@ -77,7 +90,7 @@ class ReservationServiceTest {
     void holdsRequestedSeats() {
         List<UUID> requested = seatIds.subList(0, 3);
 
-        ReservationView reservation = reservationService.hold(eventId, requested, "customer-1");
+        ReservationResponseDTO reservation = reservationService.hold(eventId, requested, "customer-1");
 
         assertThat(reservation.expiresAt()).isAfter(Instant.now());
         assertThat(seats.findByHeldBy(reservation.reservationId()))
@@ -112,14 +125,14 @@ class ReservationServiceTest {
     @Test
     @DisplayName("a lapsed hold is reclaimed by the next buyer, with no sweeper involved")
     void reclaimsExpiredHold() {
-        ReservationView first = reservationService.hold(eventId, List.of(seatIds.get(0)), "customer-1");
+        ReservationResponseDTO first = reservationService.hold(eventId, List.of(seatIds.get(0)), "customer-1");
 
         // Push the deadline into the past. Nothing else runs: the row still says
         // HELD, and no job touches it.
         jdbc.update("UPDATE seat SET held_until = now() - interval '1 second' WHERE held_by = ?",
                 first.reservationId());
 
-        ReservationView second = reservationService.hold(eventId, List.of(seatIds.get(0)), "customer-2");
+        ReservationResponseDTO second = reservationService.hold(eventId, List.of(seatIds.get(0)), "customer-2");
 
         Seat seat = seats.findById(seatIds.get(0)).orElseThrow();
         assertThat(seat.getHeldBy()).isEqualTo(second.reservationId());
@@ -129,7 +142,7 @@ class ReservationServiceTest {
     @Test
     @DisplayName("a booked seat is never reclaimed, however old the hold")
     void neverReclaimsBookedSeat() {
-        ReservationView first = reservationService.hold(eventId, List.of(seatIds.get(0)), "customer-1");
+        ReservationResponseDTO first = reservationService.hold(eventId, List.of(seatIds.get(0)), "customer-1");
         jdbc.update("UPDATE seat SET status = 'BOOKED', held_until = now() - interval '1 hour' "
                 + "WHERE held_by = ?", first.reservationId());
 

@@ -19,7 +19,6 @@ public class SeatsUnavailableException extends RuntimeException {
         return requestedSeatIds;
     }
 
-    /** Empty if a requested id does not belong to the event at all. */
     public List<UUID> getUnavailableSeatIds() {
         return unavailableSeatIds;
     }

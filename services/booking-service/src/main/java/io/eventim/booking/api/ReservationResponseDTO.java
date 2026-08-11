@@ -7,21 +7,21 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-public record ReservationView(
+public record ReservationResponseDTO(
         UUID reservationId,
         UUID eventId,
         String customerRef,
         ReservationStatus status,
         Instant expiresAt,
-        List<SeatView> seats,
+        List<SeatResponseDTO> seats,
         long totalMinor,
         String currency) {
 
-    public static ReservationView of(Reservation reservation, List<Seat> seats, Instant now) {
-        List<SeatView> views = seats.stream().map(seat -> SeatView.of(seat, now)).toList();
+    public static ReservationResponseDTO of(Reservation reservation, List<Seat> seats, Instant now) {
+        List<SeatResponseDTO> views = seats.stream().map(seat -> SeatResponseDTO.of(seat, now)).toList();
         long total = seats.stream().mapToLong(Seat::getPriceMinor).sum();
         String currency = seats.isEmpty() ? null : seats.getFirst().getCurrency();
-        return new ReservationView(
+        return new ReservationResponseDTO(
                 reservation.getId(),
                 reservation.getEventId(),
                 reservation.getCustomerRef(),

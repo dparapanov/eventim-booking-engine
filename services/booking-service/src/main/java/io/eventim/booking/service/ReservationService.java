@@ -1,9 +1,10 @@
 package io.eventim.booking.service;
 
-import io.eventim.booking.api.ReservationView;
-import io.eventim.booking.api.SeatView;
+import io.eventim.booking.api.ReservationResponseDTO;
+import io.eventim.booking.api.SeatResponseDTO;
 import io.eventim.booking.domain.Reservation;
 import io.eventim.booking.domain.ReservationSeat;
+import io.eventim.booking.domain.ReservationStatus;
 import io.eventim.booking.domain.Seat;
 import io.eventim.booking.repository.EventRepository;
 import io.eventim.booking.repository.ReservationRepository;
@@ -26,6 +27,8 @@ public class ReservationService {
     private final EventRepository events;
     private final Duration holdTtl;
 
+    // Written out rather than generated: Spring resolves @Value from constructor
+    // parameters, and Lombok would leave the annotation behind on the field.
     public ReservationService(SeatRepository seats,
                               ReservationRepository reservations,
                               ReservationSeatRepository reservationSeats,
@@ -39,19 +42,17 @@ public class ReservationService {
     }
 
     @Transactional(readOnly = true)
-    public List<SeatView> availability(UUID eventId) {
+    public List<SeatResponseDTO> availability(UUID eventId) {
         List<Seat> inventory = seats.findByEventIdOrderBySectionAscRowLabelAscNumberAsc(eventId);
-        // Seats prove the event exists, so the extra lookup only runs for the empty
-        // case — an event genuinely without seats still answers with an empty list.
         if (inventory.isEmpty() && !events.existsById(eventId)) {
             throw new EventNotFoundException(eventId);
         }
         Instant now = seats.databaseNow();
-        return inventory.stream().map(seat -> SeatView.of(seat, now)).toList();
+        return inventory.stream().map(seat -> SeatResponseDTO.of(seat, now)).toList();
     }
 
     @Transactional
-    public ReservationView hold(UUID eventId, List<UUID> seatIds, String customerRef) {
+    public ReservationResponseDTO hold(UUID eventId, List<UUID> seatIds, String customerRef) {
         if (!events.existsById(eventId)) {
             throw new EventNotFoundException(eventId);
         }
@@ -62,8 +63,13 @@ public class ReservationService {
 
         // Flushed, not just saved: seat.held_by references this row, so the insert
         // has to reach the database before the claim below runs.
-        Reservation reservation = reservations.saveAndFlush(
-                new Reservation(UUID.randomUUID(), eventId, customerRef, heldUntil));
+        Reservation reservation = reservations.saveAndFlush(Reservation.builder()
+                .id(UUID.randomUUID())
+                .eventId(eventId)
+                .customerRef(customerRef)
+                .status(ReservationStatus.HELD)
+                .expiresAt(heldUntil)
+                .build());
 
         int claimed = seats.claimSeats(eventId, distinctSeatIds, reservation.getId(), heldUntil);
         if (claimed != distinctSeatIds.size()) {
@@ -73,18 +79,22 @@ public class ReservationService {
 
         List<Seat> held = seats.findByHeldBy(reservation.getId());
         reservationSeats.saveAll(held.stream()
-                .map(seat -> new ReservationSeat(
-                        reservation.getId(), seat.getId(), seat.getPriceMinor()))
+                .map(seat -> ReservationSeat.builder()
+                        .id(UUID.randomUUID())
+                        .reservationId(reservation.getId())
+                        .seatId(seat.getId())
+                        .priceMinor(seat.getPriceMinor())
+                        .build())
                 .toList());
 
-        return ReservationView.of(reservation, held, now);
+        return ReservationResponseDTO.of(reservation, held, now);
     }
 
     @Transactional(readOnly = true)
-    public ReservationView find(UUID reservationId) {
+    public ReservationResponseDTO find(UUID reservationId) {
         Reservation reservation = reservations.findById(reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-        return ReservationView.of(reservation,
+        return ReservationResponseDTO.of(reservation,
                 seats.findByReservationId(reservationId), seats.databaseNow());
     }
 }

@@ -6,9 +6,18 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @Entity
 @Table(name = "event")
+@Getter
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Event {
 
     @Id
@@ -21,38 +30,4 @@ public class Event {
 
     @Column(name = "starts_at", nullable = false)
     private Instant startsAt;
-
-    @Column(name = "created_at", insertable = false, updatable = false)
-    private Instant createdAt;
-
-    protected Event() {
-        // for JPA
-    }
-
-    public Event(UUID id, String name, String venue, Instant startsAt) {
-        this.id = id;
-        this.name = name;
-        this.venue = venue;
-        this.startsAt = startsAt;
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public String getVenue() {
-        return venue;
-    }
-
-    public Instant getStartsAt() {
-        return startsAt;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
 }

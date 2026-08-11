@@ -16,24 +16,7 @@ public interface SeatRepository extends JpaRepository<Seat, UUID> {
 
     List<Seat> findByHeldBy(UUID reservationId);
 
-    /**
-     * Claims every requested seat, or none. This single statement is the entire
-     * no-double-booking guarantee, and it works for two reasons.
-     *
-     * <p>There is no read-then-write, so no window exists between checking a seat
-     * and taking it. The caller compares the returned count against the number of
-     * seats requested and rolls back if they differ.
-     *
-     * <p>Under READ COMMITTED a transaction that blocks on a row locked by the
-     * winner re-evaluates this WHERE clause against the committed row once the lock
-     * is released. The seat no longer matches, so the loser updates zero rows
-     * instead of overwriting the winner. That re-evaluation is why the guard has to
-     * live in SQL rather than in Java.
-     *
-     * <p>Treating a lapsed hold as claimable is also the whole expiry mechanism:
-     * the next buyer reclaims the seat, so no sweeper exists.
-     */
-    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Modifying(clearAutomatically = true)
     @Query(value = """
             UPDATE seat
                SET status     = 'HELD',
@@ -49,19 +32,9 @@ public interface SeatRepository extends JpaRepository<Seat, UUID> {
                    @Param("reservationId") UUID reservationId,
                    @Param("heldUntil") Instant heldUntil);
 
-    /**
-     * The database's clock, so replicas cannot disagree about whether a hold has
-     * lapsed. Postgres {@code now()} is the transaction timestamp, so every caller
-     * within one transaction reads the same instant as the query above.
-     */
     @Query(value = "SELECT now()", nativeQuery = true)
     Instant databaseNow();
 
-    /**
-     * Runs after a partial claim, inside the transaction about to roll back, so it
-     * must exclude the seats this attempt already took — otherwise it reports the
-     * caller's own seats as unavailable.
-     */
     @Query(value = """
             SELECT id FROM seat
              WHERE event_id = :eventId
@@ -74,7 +47,6 @@ public interface SeatRepository extends JpaRepository<Seat, UUID> {
                                   @Param("seatIds") Collection<UUID> seatIds,
                                   @Param("reservationId") UUID reservationId);
 
-    /** Seats covered by a reservation, regardless of who currently holds them. */
     @Query(value = """
             SELECT s.* FROM seat s
               JOIN reservation_seat rs ON rs.seat_id = s.id

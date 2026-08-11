@@ -8,15 +8,18 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
-/**
- * {@code heldBy} is deliberately a plain column rather than a JPA association:
- * seats are claimed by a single conditional UPDATE, never by loading an object
- * graph and mutating it. Mapping it as a relationship would invite the
- * read-then-write pattern the design exists to avoid.
- */
 @Entity
 @Table(name = "seat")
+@Getter
+@Builder
+@AllArgsConstructor
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Seat {
 
     @Id
@@ -50,65 +53,8 @@ public class Seat {
     @Column(name = "held_until")
     private Instant heldUntil;
 
-    protected Seat() {
-        // for JPA
-    }
-
-    public Seat(UUID id, UUID eventId, String section, String rowLabel, int number,
-                long priceMinor, String currency) {
-        this.id = id;
-        this.eventId = eventId;
-        this.section = section;
-        this.rowLabel = rowLabel;
-        this.number = number;
-        this.priceMinor = priceMinor;
-        this.currency = currency;
-        this.status = SeatStatus.AVAILABLE;
-    }
-
-    /** Mirrors the SQL predicate in {@code SeatRepository.claimSeats}. */
     public boolean isClaimableAt(Instant when) {
         return status == SeatStatus.AVAILABLE
                 || (status == SeatStatus.HELD && heldUntil != null && heldUntil.isBefore(when));
-    }
-
-    public UUID getId() {
-        return id;
-    }
-
-    public UUID getEventId() {
-        return eventId;
-    }
-
-    public String getSection() {
-        return section;
-    }
-
-    public String getRowLabel() {
-        return rowLabel;
-    }
-
-    public int getNumber() {
-        return number;
-    }
-
-    public long getPriceMinor() {
-        return priceMinor;
-    }
-
-    public String getCurrency() {
-        return currency;
-    }
-
-    public SeatStatus getStatus() {
-        return status;
-    }
-
-    public UUID getHeldBy() {
-        return heldBy;
-    }
-
-    public Instant getHeldUntil() {
-        return heldUntil;
     }
 }

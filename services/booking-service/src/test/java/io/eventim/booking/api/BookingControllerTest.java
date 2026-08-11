@@ -99,7 +99,7 @@ class BookingControllerTest {
 
         String body = mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new CreateReservationRequest(
+                        .content(json.writeValueAsString(new CreateReservationRequestDTO(
                                 DEMO_EVENT, seatIds.stream().map(UUID::fromString).toList(),
                                 "customer-1"))))
                 .andExpect(status().isCreated())
@@ -123,13 +123,13 @@ class BookingControllerTest {
 
         mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new CreateReservationRequest(
+                        .content(json.writeValueAsString(new CreateReservationRequestDTO(
                                 DEMO_EVENT, List.of(UUID.fromString(taken)), "customer-1"))))
                 .andExpect(status().isCreated());
 
         mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new CreateReservationRequest(
+                        .content(json.writeValueAsString(new CreateReservationRequestDTO(
                                 DEMO_EVENT, seatIds.stream().map(UUID::fromString).toList(),
                                 "customer-2"))))
                 .andExpect(status().isConflict())
@@ -145,7 +145,7 @@ class BookingControllerTest {
 
         mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new CreateReservationRequest(
+                        .content(json.writeValueAsString(new CreateReservationRequestDTO(
                                 DEMO_EVENT, List.of(UUID.fromString(seatId)), "customer-1"))))
                 .andExpect(status().isCreated());
 
@@ -171,7 +171,7 @@ class BookingControllerTest {
     void rejectsEmptyRequest() throws Exception {
         mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(new CreateReservationRequest(
+                        .content(json.writeValueAsString(new CreateReservationRequestDTO(
                                 DEMO_EVENT, List.of(), "customer-1"))))
                 .andExpect(status().isBadRequest());
     }
