@@ -139,9 +139,10 @@ class ReservationServiceTest {
     }
 
     @Test
-    @DisplayName("32 threads contending for one seat produce exactly one winner")
+    @DisplayName("64 threads contending for one seat produce exactly one winner")
     void exactlyOneWinnerUnderContention() throws Exception {
-        int threads = 32;
+        // The brief calls for 50+ concurrent requests on a single seat id.
+        int threads = 64;
         UUID contestedSeat = seatIds.get(0);
 
         ExecutorService pool = Executors.newFixedThreadPool(threads);

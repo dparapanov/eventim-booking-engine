@@ -5,6 +5,11 @@ spring:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/booking}
     username: ${DB_USERNAME:eventim}
     password: ${DB_PASSWORD:eventim}
+    hikari:
+      # Requests beyond this queue for a connection rather than being rejected,
+      # which is what bounds concurrency at the database when a seat is hot.
+      # Kept well under Postgres' default 100 so several replicas can coexist.
+      maximum-pool-size: ${DB_POOL_SIZE:20}
   jpa:
     open-in-view: false
     hibernate:
