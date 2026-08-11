@@ -24,10 +24,10 @@ CREATE TABLE reservation (
     last_attempt_at  timestamptz,
     failure_reason   text,
     created_at       timestamptz NOT NULL DEFAULT now(),
-    updated_at       timestamptz NOT NULL DEFAULT now(),
-    CONSTRAINT reservation_status_valid CHECK (status IN (
-        'HELD', 'PAYMENT_PENDING', 'CONFIRMED', 'FAILED',
-        'REFUND_PENDING', 'REFUNDED', 'EXPIRED', 'NEEDS_ATTENTION'))
+    updated_at       timestamptz NOT NULL DEFAULT now()
+    -- No CHECK on the set of status values on purpose: the state machine is still
+    -- growing, and pinning it here would mean a migration for every state added
+    -- or renamed. ReservationStatus is the single definition.
 );
 
 CREATE TABLE seat (
@@ -44,8 +44,10 @@ CREATE TABLE seat (
     held_by     uuid    REFERENCES reservation (id),
     held_until  timestamptz,
     CONSTRAINT seat_position_unique UNIQUE (event_id, section, row_label, number),
-    CONSTRAINT seat_status_valid CHECK (status IN ('AVAILABLE', 'HELD', 'BOOKED')),
-    -- A held seat must say who holds it and until when; an available one must not.
+    -- Status values are defined by SeatStatus, not pinned here — same reasoning as
+    -- on reservation. This next one is different: it is an invariant about how the
+    -- columns relate, not a list of allowed values, so it never needs revisiting.
+    -- A held seat must say who holds it and until when.
     CONSTRAINT seat_hold_consistent CHECK (
         (status = 'HELD' AND held_by IS NOT NULL AND held_until IS NOT NULL)
         OR (status <> 'HELD'))
