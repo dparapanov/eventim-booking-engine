@@ -10,8 +10,11 @@ import io.eventim.booking.domain.Seat;
 import io.eventim.booking.repository.ReservationRepository;
 import io.eventim.booking.repository.ReservationSeatRepository;
 import io.eventim.booking.repository.SeatRepository;
+import java.time.Instant;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import lombok.Builder;
 import lombok.RequiredArgsConstructor;
@@ -22,8 +25,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 @RequiredArgsConstructor
 public class CheckoutService {
 
-    private static final String LOST_SEATS =
-            "Hold expired before the seats could be booked";
+    private static final String LOST_SEATS = "Hold expired before the seats could be booked";
 
     private final ReservationRepository reservations;
     private final SeatRepository seats;
@@ -40,34 +42,58 @@ public class CheckoutService {
 
         // Deliberately outside any transaction: a database transaction held across
         // a network call would pin a connection for as long as the provider takes.
-        PaymentOutcomeDTO outcome =
-                payments.charge(reservationId, charge.amountMinor(), charge.currency(),
-                        simulation);
+        PaymentOutcomeDTO outcome = payments.charge(
+                reservationId, charge.amountMinor(), charge.currency(), simulation);
 
         return settle(charge, outcome);
     }
 
+    public boolean claimForReconcile(UUID reservationId, Instant olderThan) {
+        return Boolean.TRUE.equals(tx.execute(status ->
+                reservations.claimForReconcile(reservationId, olderThan) == 1));
+    }
+
+    public void resume(UUID reservationId) {
+        ReservationStatus status = tx.execute(ignored -> reservations.findById(reservationId)
+                .orElseThrow(() -> new ReservationNotFoundException(reservationId))
+                .getStatus());
+
+        if (status == ReservationStatus.REFUND_PENDING) {
+            finishRefund(reservationId);
+            return;
+        }
+        if (status != ReservationStatus.PAYMENT_PENDING) {
+            return;
+        }
+
+        Charge charge = tx.execute(ignored -> chargeFor(reservationId));
+        settle(charge, payments.charge(reservationId, charge.amountMinor(), charge.currency(),
+                PaymentSimulation.NONE));
+    }
+
+    public void abandon(UUID reservationId, String reason) {
+        tx.executeWithoutResult(status -> {
+            if (reservations.abandon(reservationId, reason) == 1) {
+                seats.releaseSeats(reservationId);
+            }
+        });
+    }
+
     private Optional<Charge> claim(UUID reservationId) {
         return tx.execute(status -> {
-            Reservation reservation = reservations.findById(reservationId)
+            if (reservations.claimForCheckout(reservationId) == 1) {
+                return Optional.of(chargeFor(reservationId));
+            }
+            // Read after the failed claim, never before: a stale read cannot tell
+            // an expired hold apart from a checkout another request just won.
+            Reservation current = reservations.findById(reservationId)
                     .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-
-            if (reservation.getStatus() == ReservationStatus.CONFIRMED) {
+            if (current.getStatus() == ReservationStatus.CONFIRMED) {
                 return Optional.empty();
             }
-            if (reservations.claimForCheckout(reservationId) != 1) {
-                throw reservation.getStatus() == ReservationStatus.HELD
-                        ? new CheckoutNotPossibleException(reservationId)
-                        : new CheckoutNotPossibleException(reservationId, reservation.getStatus());
-            }
-
-            List<Seat> covered = seats.findByReservationId(reservationId);
-            return Optional.of(Charge.builder()
-                    .reservationId(reservationId)
-                    .amountMinor(reservationSeats.totalMinor(reservationId))
-                    .currency(covered.getFirst().getCurrency())
-                    .seatCount(covered.size())
-                    .build());
+            throw current.getStatus() == ReservationStatus.HELD
+                    ? new CheckoutNotPossibleException(reservationId)
+                    : new CheckoutNotPossibleException(reservationId, current.getStatus());
         });
     }
 
@@ -76,98 +102,68 @@ public class CheckoutService {
 
         if (!outcome.succeeded()) {
             tx.executeWithoutResult(status -> {
-                seats.releaseSeats(reservationId);
-                Reservation reservation = reservations.findById(reservationId).orElseThrow();
-                reservation.setStatus(ReservationStatus.FAILED);
-                reservation.setFailureReason(outcome.failureReason());
-                reservations.save(reservation);
+                if (reservations.markFailed(reservationId, outcome.failureReason()) == 1) {
+                    seats.releaseSeats(reservationId);
+                }
             });
             throw new PaymentDeclinedException(reservationId, outcome.failureReason());
         }
 
+        String paymentId = outcome.paymentId().toString();
         boolean booked = Boolean.TRUE.equals(tx.execute(status -> {
             // The same predicate that acquired the seats now promotes them, so a
             // hold that lapsed mid-payment simply matches nothing.
-            if (seats.bookSeats(reservationId) != charge.seatCount()) {
+            if (seats.bookSeats(reservationId) != charge.seatCount()
+                    || reservations.confirm(reservationId, paymentId) != 1) {
                 status.setRollbackOnly();
                 return false;
             }
-            Reservation reservation = reservations.findById(reservationId).orElseThrow();
-            reservation.setStatus(ReservationStatus.CONFIRMED);
-            reservation.setPaymentId(outcome.paymentId().toString());
-            reservations.save(reservation);
             return true;
         }));
-
-        if (!booked) {
-            refund(reservationId, outcome);
-            throw new SeatsLostException(reservationId);
+        if (booked) {
+            return view(reservationId);
         }
-        return view(reservationId);
+
+        // Zero rows means another actor already settled this reservation, quite
+        // possibly by confirming it. Refunding here would undo their booking and
+        // leave the seats BOOKED with the money handed back.
+        boolean ours = Boolean.TRUE.equals(tx.execute(status ->
+                reservations.beginRefund(reservationId, paymentId) == 1));
+        if (!ours) {
+            return view(reservationId);
+        }
+
+        finishRefund(reservationId);
+        throw new SeatsLostException(reservationId);
     }
 
-    private void refund(UUID reservationId, PaymentOutcomeDTO outcome) {
-        // Recorded before the call so a crash leaves a row the reconciler can find.
-        tx.executeWithoutResult(status -> {
-            Reservation reservation = reservations.findById(reservationId).orElseThrow();
-            reservation.setStatus(ReservationStatus.REFUND_PENDING);
-            reservation.setPaymentId(outcome.paymentId().toString());
-            reservations.save(reservation);
-        });
-
+    private void finishRefund(UUID reservationId) {
         payments.refund(reservationId, LOST_SEATS);
-
         tx.executeWithoutResult(status -> {
-            seats.releaseSeats(reservationId);
-            Reservation reservation = reservations.findById(reservationId).orElseThrow();
-            reservation.setStatus(ReservationStatus.REFUNDED);
-            reservation.setFailureReason(LOST_SEATS);
-            reservations.save(reservation);
+            if (reservations.markRefunded(reservationId, LOST_SEATS) == 1) {
+                seats.releaseSeats(reservationId);
+            }
         });
     }
 
-    /**
-     * Finishes a checkout that was interrupted after the charge. Charging again is
-     * safe because the payment service is idempotent per reservation: the replay
-     * returns the original outcome instead of taking more money.
-     */
-    public void resume(UUID reservationId) {
-        Reservation reservation = tx.execute(status ->
-                reservations.findById(reservationId)
-                        .orElseThrow(() -> new ReservationNotFoundException(reservationId)));
-
-        if (reservation.getStatus() == ReservationStatus.REFUND_PENDING) {
-            payments.refund(reservationId, LOST_SEATS);
-            tx.executeWithoutResult(status -> {
-                seats.releaseSeats(reservationId);
-                Reservation stored = reservations.findById(reservationId).orElseThrow();
-                stored.setStatus(ReservationStatus.REFUNDED);
-                stored.setFailureReason(LOST_SEATS);
-                reservations.save(stored);
-            });
-            return;
+    private Charge chargeFor(UUID reservationId) {
+        List<Seat> covered = seats.findByReservationId(reservationId);
+        if (covered.isEmpty()) {
+            throw new ReservationNotChargeableException(
+                    "Reservation " + reservationId + " covers no seats");
         }
-
-        List<Seat> covered = tx.execute(status -> seats.findByReservationId(reservationId));
-        Charge charge = Charge.builder()
+        Set<String> currencies =
+                new LinkedHashSet<>(covered.stream().map(Seat::getCurrency).toList());
+        if (currencies.size() > 1) {
+            throw new ReservationNotChargeableException("Reservation " + reservationId
+                    + " mixes currencies " + currencies + ", so it has no single total");
+        }
+        return Charge.builder()
                 .reservationId(reservationId)
                 .amountMinor(reservationSeats.totalMinor(reservationId))
-                .currency(covered.getFirst().getCurrency())
+                .currency(currencies.iterator().next())
                 .seatCount(covered.size())
                 .build();
-
-        settle(charge, payments.charge(reservationId, charge.amountMinor(), charge.currency(),
-                PaymentSimulation.NONE));
-    }
-
-    public void abandon(UUID reservationId, String reason) {
-        tx.executeWithoutResult(status -> {
-            seats.releaseSeats(reservationId);
-            Reservation reservation = reservations.findById(reservationId).orElseThrow();
-            reservation.setStatus(ReservationStatus.NEEDS_ATTENTION);
-            reservation.setFailureReason(reason);
-            reservations.save(reservation);
-        });
     }
 
     private ReservationResponseDTO view(UUID reservationId) {

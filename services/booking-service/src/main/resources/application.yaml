@@ -45,4 +45,4 @@ eventim:
       interval: 10s
       grace: 30s
       max-attempts: 5
-      batch-size: 50
+      batch-size: 10

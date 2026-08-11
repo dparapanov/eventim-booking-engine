@@ -26,11 +26,7 @@ stage "PLATFORM  registry + kind + kapp-controller"
 # ---------------------------------------------------------------------------
 stage "BUILD  compile services and bake images   (CI's job in production)"
 # ---------------------------------------------------------------------------
-# Phase 5. Planned:
-#   ./gradlew build
-#   docker buildx build -t ${REGISTRY_HOST}/booking-service:${VERSION} services/booking-service
-#   docker buildx build -t ${REGISTRY_HOST}/payment-service:${VERSION} services/payment-service
-warn "BUILD not implemented yet (Phase 5)"
+"${REPO_ROOT}/scripts/build-images.sh"
 
 # ---------------------------------------------------------------------------
 stage "PUBLISH  push images and package bundles  (CI's job in production)"

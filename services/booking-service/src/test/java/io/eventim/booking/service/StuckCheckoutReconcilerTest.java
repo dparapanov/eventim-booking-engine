@@ -5,12 +5,14 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.eventim.booking.TestcontainersConfiguration;
 import io.eventim.booking.client.PaymentClient;
+import io.eventim.booking.client.PaymentProviderException;
 import io.eventim.booking.client.PaymentOutcomeDTO;
 import io.eventim.booking.client.PaymentSimulation;
 import io.eventim.booking.domain.Event;
@@ -134,17 +136,53 @@ class StuckCheckoutReconcilerTest {
     }
 
     @Test
-    @DisplayName("a reservation past the attempt ceiling is parked for a human, not retried forever")
+    @DisplayName("repeated failures drive the attempt counter to the ceiling and park the row")
     void givesUpAfterTheCeiling() {
         UUID reservationId = crashedAfterCharging();
-        jdbc.update("UPDATE reservation SET payment_attempts = 99 WHERE id = ?", reservationId);
+        // The provider is down for every attempt. Nothing here edits the counter:
+        // if reconciling did not advance it, this would loop forever instead.
+        when(payments.charge(any(), anyLong(), anyString(), any()))
+                .thenThrow(new PaymentProviderException("provider down", null));
+
+        for (int pass = 0; pass < 8; pass++) {
+            jdbc.update("UPDATE reservation SET last_attempt_at = now() - interval '5 minutes' "
+                    + "WHERE id = ? AND status IN ('PAYMENT_PENDING','REFUND_PENDING')",
+                    reservationId);
+            reconciler.reconcile();
+        }
+
+        assertThat(statusOf(reservationId)).isEqualTo("NEEDS_ATTENTION");
+        assertThat(attemptsOf(reservationId)).isGreaterThan(1);
+        assertThat(seats.findByReservationId(reservationId))
+                .allSatisfy(seat -> assertThat(seat.getStatus()).isEqualTo(SeatStatus.AVAILABLE));
+    }
+
+    @Test
+    @DisplayName("never refunds a reservation another actor confirmed while it was charging")
+    void doesNotRefundABookingSomeoneElseConfirmed() {
+        UUID reservationId = crashedAfterCharging();
+        // Stands in for a second replica that won the race: by the time our charge
+        // returns, the seats are BOOKED and the reservation is CONFIRMED.
+        when(payments.charge(any(), anyLong(), anyString(), any())).thenAnswer(invocation -> {
+            jdbc.update("UPDATE seat SET status = 'BOOKED', held_until = NULL WHERE held_by = ?",
+                    reservationId);
+            jdbc.update("UPDATE reservation SET status = 'CONFIRMED', payment_id = ? WHERE id = ?",
+                    UUID.randomUUID().toString(), reservationId);
+            return PaymentOutcomeDTO.builder()
+                    .paymentId(UUID.randomUUID())
+                    .reservationId(reservationId)
+                    .status("SUCCEEDED")
+                    .amountMinor(10000)
+                    .currency("EUR")
+                    .build();
+        });
 
         reconciler.reconcile();
 
-        assertThat(statusOf(reservationId)).isEqualTo("NEEDS_ATTENTION");
-        verify(payments, times(0)).charge(any(), anyLong(), anyString(), any());
+        verify(payments, never()).refund(any(), anyString());
+        assertThat(statusOf(reservationId)).isEqualTo("CONFIRMED");
         assertThat(seats.findByReservationId(reservationId))
-                .allSatisfy(seat -> assertThat(seat.getStatus()).isEqualTo(SeatStatus.AVAILABLE));
+                .allSatisfy(seat -> assertThat(seat.getStatus()).isEqualTo(SeatStatus.BOOKED));
     }
 
     @Test
@@ -166,6 +204,12 @@ class StuckCheckoutReconcilerTest {
         jdbc.update("UPDATE reservation SET status = 'PAYMENT_PENDING', payment_attempts = 1, "
                 + "last_attempt_at = now() - interval '5 minutes' WHERE id = ?", reservationId);
         return reservationId;
+    }
+
+    private Integer attemptsOf(UUID reservationId) {
+        return jdbc.queryForObject(
+                "SELECT payment_attempts FROM reservation WHERE id = ?", Integer.class,
+                reservationId);
     }
 
     private String statusOf(UUID reservationId) {

@@ -4,6 +4,7 @@ import io.eventim.booking.client.PaymentProviderException;
 import io.eventim.booking.service.CheckoutNotPossibleException;
 import io.eventim.booking.service.EventNotFoundException;
 import io.eventim.booking.service.PaymentDeclinedException;
+import io.eventim.booking.service.ReservationNotChargeableException;
 import io.eventim.booking.service.SeatsLostException;
 import io.eventim.booking.service.ReservationNotFoundException;
 import io.eventim.booking.service.SeatsUnavailableException;
@@ -72,6 +73,14 @@ public class ApiExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.SERVICE_UNAVAILABLE, exception.getMessage());
         problem.setTitle("Payment provider unavailable");
+        return problem;
+    }
+
+    @ExceptionHandler(ReservationNotChargeableException.class)
+    ProblemDetail notChargeable(ReservationNotChargeableException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(
+                HttpStatus.INTERNAL_SERVER_ERROR, exception.getMessage());
+        problem.setTitle("Reservation cannot be charged");
         return problem;
     }
 }
