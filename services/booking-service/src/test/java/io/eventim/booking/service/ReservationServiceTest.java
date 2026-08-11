@@ -9,7 +9,6 @@ import io.eventim.booking.api.ReservationView;
 import io.eventim.booking.domain.Seat;
 import io.eventim.booking.domain.SeatStatus;
 import io.eventim.booking.repository.EventRepository;
-import io.eventim.booking.repository.ReservationSeatRepository;
 import io.eventim.booking.repository.SeatRepository;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -46,9 +45,6 @@ class ReservationServiceTest {
 
     @Autowired
     private SeatRepository seats;
-
-    @Autowired
-    private ReservationSeatRepository reservationSeats;
 
     @Autowired
     private JdbcTemplate jdbc;
@@ -89,7 +85,10 @@ class ReservationServiceTest {
                 .containsExactlyInAnyOrderElementsOf(requested);
         assertThat(seats.findAllById(requested))
                 .allSatisfy(seat -> assertThat(seat.getStatus()).isEqualTo(SeatStatus.HELD));
-        assertThat(reservationSeats.findByReservationId(reservation.reservationId())).hasSize(3);
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM reservation_seat WHERE reservation_id = ?",
+                Integer.class, reservation.reservationId()))
+                .isEqualTo(3);
     }
 
     @Test

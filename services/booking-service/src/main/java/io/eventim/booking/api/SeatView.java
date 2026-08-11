@@ -5,14 +5,6 @@ import io.eventim.booking.domain.SeatStatus;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * A seat as the API reports it.
- *
- * <p>{@code status} is the <em>effective</em> status, not the stored one: a seat
- * whose hold has lapsed reports AVAILABLE even though its row still says HELD.
- * Anything else would have the availability endpoint disagree with what a
- * reservation request would actually accept.
- */
 public record SeatView(
         UUID id,
         String section,
@@ -23,6 +15,11 @@ public record SeatView(
         SeatStatus status,
         Instant heldUntil) {
 
+    /**
+     * Reports the effective status, not the stored one: a seat whose hold has
+     * lapsed reads AVAILABLE even though its row still says HELD. Anything else
+     * would have this endpoint disagree with what a reservation would accept.
+     */
     public static SeatView of(Seat seat, Instant now) {
         boolean lapsed = seat.isClaimableAt(now);
         SeatStatus effective = lapsed ? SeatStatus.AVAILABLE : seat.getStatus();

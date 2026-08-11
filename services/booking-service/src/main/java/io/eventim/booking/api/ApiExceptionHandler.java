@@ -9,7 +9,6 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
-/** RFC 7807 responses, so failures are machine-readable rather than a stack trace. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
 

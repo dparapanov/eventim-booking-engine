@@ -17,7 +17,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-/** Seat availability and temporary holds. */
 @Service
 public class ReservationService {
 
@@ -39,30 +38,18 @@ public class ReservationService {
         this.holdTtl = holdTtl;
     }
 
-    /**
-     * Current availability for an event.
-     *
-     * <p>Statuses are evaluated against the database clock, so a seat whose hold
-     * has lapsed is reported AVAILABLE — matching what a reservation request would
-     * actually accept.
-     */
     @Transactional(readOnly = true)
     public List<SeatView> availability(UUID eventId) {
-        if (!events.existsById(eventId)) {
+        List<Seat> inventory = seats.findByEventIdOrderBySectionAscRowLabelAscNumberAsc(eventId);
+        // Seats prove the event exists, so the extra lookup only runs for the empty
+        // case — an event genuinely without seats still answers with an empty list.
+        if (inventory.isEmpty() && !events.existsById(eventId)) {
             throw new EventNotFoundException(eventId);
         }
         Instant now = seats.databaseNow();
-        return seats.findByEventIdOrderBySectionAscRowLabelAscNumberAsc(eventId).stream()
-                .map(seat -> SeatView.of(seat, now))
-                .toList();
+        return inventory.stream().map(seat -> SeatView.of(seat, now)).toList();
     }
 
-    /**
-     * Holds every requested seat for the configured TTL, or nothing at all.
-     *
-     * @throws SeatsUnavailableException if any requested seat could not be claimed,
-     *                                   which rolls back the whole transaction
-     */
     @Transactional
     public ReservationView hold(UUID eventId, List<UUID> seatIds, String customerRef) {
         if (!events.existsById(eventId)) {
@@ -70,21 +57,16 @@ public class ReservationService {
         }
         List<UUID> distinctSeatIds = seatIds.stream().distinct().toList();
 
-        // The clock is read from the database, never from the JVM: with several
-        // replicas running, clock skew between pods would otherwise let two of them
-        // disagree about whether a hold has lapsed. The reservation and every seat
-        // it holds then share one deadline derived from that single reading.
         Instant now = seats.databaseNow();
         Instant heldUntil = now.plus(holdTtl);
 
-        // The reservation row must exist before seats can reference it.
+        // Flushed, not just saved: seat.held_by references this row, so the insert
+        // has to reach the database before the claim below runs.
         Reservation reservation = reservations.saveAndFlush(
                 new Reservation(UUID.randomUUID(), eventId, customerRef, heldUntil));
 
         int claimed = seats.claimSeats(eventId, distinctSeatIds, reservation.getId(), heldUntil);
         if (claimed != distinctSeatIds.size()) {
-            // Name the offenders before rolling back, so the caller learns which
-            // seats to avoid rather than just that something failed.
             throw new SeatsUnavailableException(distinctSeatIds,
                     seats.findUnavailableIds(eventId, distinctSeatIds, reservation.getId()));
         }

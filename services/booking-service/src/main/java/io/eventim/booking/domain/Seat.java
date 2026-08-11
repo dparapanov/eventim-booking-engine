@@ -10,11 +10,9 @@ import java.time.Instant;
 import java.util.UUID;
 
 /**
- * A physical position in an event.
- *
- * <p>{@code heldBy} is deliberately a plain column rather than a JPA association:
+ * {@code heldBy} is deliberately a plain column rather than a JPA association:
  * seats are claimed by a single conditional UPDATE, never by loading an object
- * graph and mutating it. Mapping it as a relationship would invite exactly the
+ * graph and mutating it. Mapping it as a relationship would invite the
  * read-then-write pattern the design exists to avoid.
  */
 @Entity
@@ -68,10 +66,7 @@ public class Seat {
         this.status = SeatStatus.AVAILABLE;
     }
 
-    /**
-     * Whether this seat could be claimed at the given moment. Mirrors the SQL
-     * predicate used by the acquisition query — a lapsed hold counts as free.
-     */
+    /** Mirrors the SQL predicate in {@code SeatRepository.claimSeats}. */
     public boolean isClaimableAt(Instant when) {
         return status == SeatStatus.AVAILABLE
                 || (status == SeatStatus.HELD && heldUntil != null && heldUntil.isBefore(when));

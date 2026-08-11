@@ -14,8 +14,9 @@ spring:
     locations: classpath:db/migration
   docker:
     compose:
-      # Repo-root compose file, shared by both services during local development.
-      file: ../../compose.yaml
+      # Resolved against the working directory, which both `./gradlew bootRun` and
+      # an IDE run configuration set to the repo root. Shared by both services.
+      file: compose.yaml
       lifecycle-management: start_only
 
 server:

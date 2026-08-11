@@ -12,6 +12,9 @@ tasks.named('bootRun') {
     // the same whether you are running it locally or against the cluster.
     // The container keeps listening on 8080 (see application.yaml default).
     environment 'SERVER_PORT', '18080'
+    // Matches what an IDE run configuration uses, so the compose file path in
+    // application.yaml resolves the same way from either launcher.
+    workingDir = rootProject.projectDir
 }
 
 dependencies {

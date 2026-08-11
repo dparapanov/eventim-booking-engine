@@ -10,6 +10,9 @@ tasks.named('bootRun') {
     // Local only. See booking-service for the rationale; the kind cluster
     // publishes this service on 18081. The container keeps listening on 8081.
     environment 'SERVER_PORT', '18081'
+    // Matches what an IDE run configuration uses, so the compose file path in
+    // application.yaml resolves the same way from either launcher.
+    workingDir = rootProject.projectDir
 }
 
 dependencies {
