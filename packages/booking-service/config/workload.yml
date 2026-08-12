@@ -16,8 +16,7 @@ spec:
     metadata:
       labels: #@ labels
     spec:
-      #! Flyway fails fast if the database is not accepting connections, so wait
-      #! here rather than crash-looping the application container.
+      #! Flyway fails fast, so wait rather than crash-loop the app container.
       initContainers:
       - name: wait-for-postgres
         image: postgres:17-alpine
@@ -74,8 +73,7 @@ metadata:
   namespace: #@ data.values.namespace
   labels: #@ labels
 spec:
-  #! NodePort so the kind extraPortMappings in scripts/kind/cluster.yaml.tpl can
-  #! reach it: the same URL then works locally and against the cluster.
+  #! NodePort: the kind extraPortMappings cannot reach a ClusterIP.
   type: NodePort
   selector: #@ labels
   ports:

@@ -1,8 +1,7 @@
 #@ load("@ytt:data", "data")
 
-#! kapp-controller acts as this account when installing packages. Scoped to one
-#! namespace and to the kinds the packages actually create, rather than the
-#! cluster-admin binding the Carvel examples reach for.
+#! kapp-controller installs packages as this account. Scoped to one namespace
+#! and to the kinds the packages create, not the usual cluster-admin binding.
 ---
 apiVersion: v1
 kind: ServiceAccount

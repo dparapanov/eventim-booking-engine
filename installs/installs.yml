@@ -1,7 +1,6 @@
 #@ load("@ytt:data", "data")
 
-#! No ordering between these. Each service waits for the database in an init
-#! container, so kapp-controller is free to reconcile them in any order.
+#! Unordered: each service waits for the database in an init container.
 ---
 apiVersion: v1
 kind: Secret

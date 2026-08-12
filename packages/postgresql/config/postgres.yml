@@ -12,8 +12,7 @@ type: Opaque
 stringData:
   POSTGRES_USER: #@ data.values.username
   POSTGRES_PASSWORD: #@ data.values.password
-  #! The booking database is created by the image itself; the payment one needs
-  #! the init script below, because POSTGRES_DB only ever creates one.
+  #! POSTGRES_DB creates one database; the second comes from the init script.
   POSTGRES_DB: booking
 ---
 apiVersion: v1
@@ -44,8 +43,7 @@ metadata:
   namespace: #@ data.values.namespace
   labels: #@ labels
 spec:
-  #! One writer. The concurrency guarantee is enforced by row locks inside a
-  #! single Postgres, so a second replica would not be a second writer anyway.
+  #! One writer: the guarantee rests on row locks inside a single Postgres.
   replicas: 1
   strategy:
     type: Recreate

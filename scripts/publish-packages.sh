@@ -4,9 +4,7 @@
 # bundle that points at them by digest.
 #
 #   ./scripts/publish-packages.sh
-#
-# In production this is CI's job. The registry is the seam: everything below
-# ends at a digest in the registry, and the cluster pulls from there on its own.
+
 set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"
@@ -27,8 +25,6 @@ bundle_digest() {
 
 for component in "${COMPONENTS[@]}"; do
   log "locking images for ${component}"
-  # Pins every image the config names to a digest, so what the cluster runs can
-  # never drift from what was published under this tag.
   kbld --file "${REPO_ROOT}/packages/${component}/config/" \
        --imgpkg-lock-output "${REPO_ROOT}/packages/${component}/.imgpkg/images.yml" \
        $(imgpkg_tls_args) >/dev/null

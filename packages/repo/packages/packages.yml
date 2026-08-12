@@ -1,8 +1,8 @@
 #@ load("@ytt:data", "data")
 
-#! Package CRs for the repository bundle. The image is a digest resolved at
-#! publish time and addressed as kapp-controller reaches the registry, which is
-#! not how the kubelet reaches it — see docs/packaging.md.
+#! Digests are resolved at publish time and addressed as kapp-controller
+#! reaches the registry, which is not how the kubelet reaches it. See
+#! docs/packaging.md.
 ---
 apiVersion: data.packaging.carvel.dev/v1alpha1
 kind: PackageMetadata
@@ -25,8 +25,8 @@ spec:
       - imgpkgBundle:
           image: #@ data.values.bundles.postgresql
       template:
-      #! Scoped to config/ on purpose: templating the whole bundle would feed ytt
-      #! the .imgpkg/images.yml lock, which kapp then rejects as a resource.
+      #! Scoped to config/: a bare ytt would also template .imgpkg/images.yml,
+      #! which kapp then rejects as a resource.
       - ytt:
           paths: ["config"]
       - kbld:

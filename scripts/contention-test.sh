@@ -4,9 +4,7 @@
 #
 #   ./scripts/contention-test.sh          # 50 requests, the brief's number
 #   ./scripts/contention-test.sh 200      # or any other
-#
-# Exactly one request must win. Every other one must be told 409, immediately,
-# rather than being queued or served a seat somebody else already has.
+
 set -euo pipefail
 
 source "$(dirname "${BASH_SOURCE[0]}")/lib/common.sh"

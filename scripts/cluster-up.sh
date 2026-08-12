@@ -13,19 +13,10 @@ KAPP_CONTROLLER_VERSION="${KAPP_CONTROLLER_VERSION:-v0.60.4}"
 require_tools docker kind kubectl kapp openssl
 require_docker
 
-# ---------------------------------------------------------------------------
 stage "1/4  local OCI registry"
-# ---------------------------------------------------------------------------
-# Everything flows through here: service images AND imgpkg package bundles.
-# kapp-controller runs inside the cluster with no docker daemon, so a real
-# registry endpoint is the only way it can fetch what we publish.
-#
-# The registry serves TLS rather than plain HTTP. This is not optional polish:
-# kapp-controller fetches bundles with an HTTPS client and offers no
-# HTTP-fallback switch, so a plain-HTTP registry fails with
-# "server gave HTTP response to HTTPS client". A self-signed cert plus a
-# caCerts entry on kapp-controller is the smallest thing that actually works,
-# and it mirrors how a real registry would be trusted.
+# Carries both service images and imgpkg bundles. TLS is required, not polish:
+# kapp-controller fetches over HTTPS with no plain-HTTP fallback. See
+# docs/packaging.md.
 if [[ ! -s "${REGISTRY_CA_CERT}" ]]; then
   mkdir -p "${REGISTRY_CERT_DIR}"
   openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -nodes \
@@ -53,9 +44,7 @@ else
   ok "registry started on ${REGISTRY_HOST} (TLS)"
 fi
 
-# ---------------------------------------------------------------------------
 stage "2/4  kind cluster"
-# ---------------------------------------------------------------------------
 if kind get clusters 2>/dev/null | grep -qx "${CLUSTER_NAME}"; then
   ok "cluster ${CLUSTER_NAME} already exists"
 else
@@ -75,7 +64,8 @@ fi
 kubectl config use-context "kind-${CLUSTER_NAME}" >/dev/null
 ok "kubectl context set to kind-${CLUSTER_NAME}"
 
-# Teach every node to resolve ${REGISTRY_HOST} to the registry container.
+# Each node rewrites ${REGISTRY_HOST} to the address it can actually reach.
+# The manifests keep the address we pushed to; containerd redirects.
 log "wiring nodes to the registry"
 for node in $(kind get nodes --name "${CLUSTER_NAME}"); do
   docker exec "${node}" mkdir -p "/etc/containerd/certs.d/${REGISTRY_HOST}"
@@ -108,9 +98,7 @@ data:
     help: "https://kind.sigs.k8s.io/docs/user/local-registry/"
 EOF
 
-# ---------------------------------------------------------------------------
 stage "3/4  kapp-controller"
-# ---------------------------------------------------------------------------
 if kubectl get deployment kapp-controller -n kapp-controller >/dev/null 2>&1; then
   ok "kapp-controller already installed"
 else
@@ -119,9 +107,8 @@ else
   ok "kapp-controller ${KAPP_CONTROLLER_VERSION} installed"
 fi
 
-# kapp-controller fetches bundles itself, with its own HTTPS client — containerd's
-# certs.d does not apply to it. Handing it the registry's certificate as a trusted
-# CA is what makes `fetch.imgpkgBundle` work against our local registry.
+# kapp-controller has its own HTTPS client, so the certs.d above does not apply
+# to it. This secret is what makes fetch.imgpkgBundle work.
 kubectl create secret generic kapp-controller-config \
   -n kapp-controller \
   --from-file=caCerts="${REGISTRY_CA_CERT}" \
@@ -130,9 +117,7 @@ kubectl rollout restart deployment/kapp-controller -n kapp-controller >/dev/null
 kubectl rollout status deployment/kapp-controller -n kapp-controller --timeout=120s >/dev/null
 ok "kapp-controller trusts ${REGISTRY_IN_CLUSTER}"
 
-# ---------------------------------------------------------------------------
 stage "4/4  application namespace"
-# ---------------------------------------------------------------------------
 kubectl create namespace "${APP_NAMESPACE}" --dry-run=client -o yaml | kubectl apply -f - >/dev/null
 ok "namespace ${APP_NAMESPACE} ready"
 
