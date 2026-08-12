@@ -19,13 +19,13 @@ log "eventim-booking-engine ${VERSION}"
 stage "PLATFORM  registry + kind + kapp-controller"
 "${REPO_ROOT}/scripts/cluster-up.sh"
 
-stage "BUILD  compile services and bake images   (CI's job in production)"
+stage "BUILD  compile services and bake images"
 "${REPO_ROOT}/scripts/build-images.sh"
 
-stage "PUBLISH  push images and package bundles  (CI's job in production)"
+stage "PUBLISH  push images and package bundles"
 "${REPO_ROOT}/scripts/publish-packages.sh"
 
-stage "RECONCILE  hand off to the cluster        (never CI's job)"
+stage "RECONCILE  hand off to the cluster"
 # kapp only applies the CRs. Everything above ended at a digest in the registry,
 # and kapp-controller does the fetching, templating and deploying itself.
 REPO_DIGEST="$(cat "${REPO_ROOT}/.local/repo-digest")"

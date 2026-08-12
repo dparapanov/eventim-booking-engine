@@ -47,7 +47,7 @@ public class BookingController {
             @RequestHeader(value = "X-Simulate-Delay-Ms", required = false) String delayMs,
             @RequestHeader(value = "X-Simulate-Failure", required = false) String failure) {
         return ReservationResponseDTO.of(checkout.checkout(request.reservationId(),
-                PaymentSimulation.builder().delayMs(delayMs).failure(failure).build()));
+                new PaymentSimulation(delayMs, failure)));
     }
 
     @GetMapping("/reservations/{reservationId}")

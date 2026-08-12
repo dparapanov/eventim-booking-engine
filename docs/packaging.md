@@ -75,6 +75,7 @@ maintaining two paths.
 
 ## Verifying the platform
 
-`./scripts/verify-platform.sh` pushes a throwaway bundle, has kapp-controller fetch and
-deploy it, asserts the result, and cleans up. Run it after any change to the
-cluster scripts — it isolates platform faults from packaging faults.
+`./scripts/setup.sh` exercises the whole loop — push, fetch, ytt, kbld, kapp —
+and ends with `smoke-test.sh` asserting real behaviour against the result. There
+was a separate probe script that proved the Carvel loop before any packages
+existed; it was scaffolding, and setup.sh now covers the same ground.

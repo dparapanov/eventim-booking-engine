@@ -4,12 +4,10 @@ import io.eventim.booking.domain.Reservation;
 import io.eventim.booking.service.ReservationSnapshot;
 import io.eventim.booking.domain.ReservationStatus;
 import io.eventim.booking.domain.Seat;
-import lombok.Builder;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-@Builder
 public record ReservationResponseDTO(
         UUID reservationId,
         UUID eventId,
@@ -36,16 +34,8 @@ public record ReservationResponseDTO(
                         : reservation.getStatus();
         long total = covered.stream().mapToLong(Seat::getPriceMinor).sum();
         String currency = covered.isEmpty() ? null : covered.getFirst().getCurrency();
-        return ReservationResponseDTO.builder()
-                .reservationId(reservation.getId())
-                .eventId(reservation.getEventId())
-                .customerRef(reservation.getCustomerRef())
-                .status(status)
-                .expiresAt(reservation.getExpiresAt())
-                .seats(seats)
-                .totalMinor(total)
-                .currency(currency)
-                .paymentId(reservation.getPaymentId())
-                .build();
+        return new ReservationResponseDTO(reservation.getId(), reservation.getEventId(),
+                reservation.getCustomerRef(), status, reservation.getExpiresAt(),
+                seats, total, currency, reservation.getPaymentId());
     }
 }

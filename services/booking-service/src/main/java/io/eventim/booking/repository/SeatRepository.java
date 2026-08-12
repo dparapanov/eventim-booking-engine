@@ -54,17 +54,6 @@ public interface SeatRepository extends JpaRepository<Seat, UUID> {
     @Query(value = "SELECT now()", nativeQuery = true)
     Instant databaseNow();
 
-    @Query(value = """
-            SELECT id FROM seat
-             WHERE event_id = :eventId
-               AND id IN (:seatIds)
-               AND held_by IS DISTINCT FROM :reservationId
-               AND NOT (status = 'AVAILABLE'
-                        OR (status = 'HELD' AND held_until < now()))
-            """, nativeQuery = true)
-    List<UUID> findUnavailableIds(@Param("eventId") UUID eventId,
-                                  @Param("seatIds") Collection<UUID> seatIds,
-                                  @Param("reservationId") UUID reservationId);
 
     @Query(value = """
             SELECT s.* FROM seat s

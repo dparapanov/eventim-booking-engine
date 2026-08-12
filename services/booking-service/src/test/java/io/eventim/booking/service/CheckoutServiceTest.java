@@ -121,14 +121,8 @@ class CheckoutServiceTest {
     @DisplayName("a declined payment releases the seats and leaves nothing booked")
     void declinedPaymentReleasesSeats() {
         UUID reservationId = hold(2);
-        when(payments.charge(any(), anyLong(), anyString(), any())).thenReturn(PaymentOutcomeDTO.builder()
-                .paymentId(UUID.randomUUID())
-                .reservationId(reservationId)
-                .status("DECLINED")
-                .amountMinor(10000)
-                .currency("EUR")
-                .failureReason("Simulated decline")
-                .build());
+        when(payments.charge(any(), anyLong(), anyString(), any())).thenReturn(new PaymentOutcomeDTO(UUID.randomUUID(), reservationId, "DECLINED",
+                10000, "EUR", "Simulated decline"));
 
         assertThatExceptionOfType(PaymentDeclinedException.class)
                 .isThrownBy(() -> checkout.checkout(reservationId, PaymentSimulation.NONE));
@@ -148,13 +142,8 @@ class CheckoutServiceTest {
         when(payments.charge(any(), anyLong(), anyString(), any())).thenAnswer(invocation -> {
             jdbc.update("UPDATE seat SET held_until = now() - interval '1 second' "
                     + "WHERE held_by = ?", reservationId);
-            return PaymentOutcomeDTO.builder()
-                .paymentId(UUID.randomUUID())
-                .reservationId(reservationId)
-                .status("SUCCEEDED")
-                .amountMinor(10000)
-                .currency("EUR")
-                .build();
+            return new PaymentOutcomeDTO(UUID.randomUUID(), reservationId, "SUCCEEDED",
+                10000, "EUR", null);
         });
 
         assertThatExceptionOfType(SeatsLostException.class)
@@ -203,13 +192,8 @@ class CheckoutServiceTest {
     }
 
     private void succeedingPayment(UUID reservationId, long amountMinor) {
-        when(payments.charge(any(), anyLong(), anyString(), any())).thenReturn(PaymentOutcomeDTO.builder()
-                .paymentId(UUID.randomUUID())
-                .reservationId(reservationId)
-                .status("SUCCEEDED")
-                .amountMinor(amountMinor)
-                .currency("EUR")
-                .build());
+        when(payments.charge(any(), anyLong(), anyString(), any())).thenReturn(new PaymentOutcomeDTO(UUID.randomUUID(), reservationId, "SUCCEEDED",
+                amountMinor, "EUR", null));
     }
 
     private String statusOf(UUID reservationId) {

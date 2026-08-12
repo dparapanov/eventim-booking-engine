@@ -7,7 +7,7 @@ images:
       - resolved:
           tag: 0.1.0
           url: localhost:5001/booking-service:0.1.0
-  image: localhost:5001/booking-service@sha256:666669341a0556f39e0608c6c7246d73e44020ce6ac31023e84fe3eb76ac6e7c
+  image: localhost:5001/booking-service@sha256:9d53aa995fd27c159676c6eff1ee733167c05fedf2d3316410f0f29bb90acd47
 - annotations:
     kbld.carvel.dev/id: postgres:17-alpine
     kbld.carvel.dev/origins: |

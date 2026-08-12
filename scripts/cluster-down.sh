@@ -16,8 +16,13 @@ else
 fi
 
 if [[ "${KEEP_REGISTRY}" == "true" ]]; then
-  ok "registry ${REGISTRY_NAME} kept"
+  ok "registry ${REGISTRY_NAME} and its certificate kept"
 else
   docker rm -f "${REGISTRY_NAME}" >/dev/null 2>&1 && ok "registry ${REGISTRY_NAME} removed" \
     || ok "registry ${REGISTRY_NAME} not present"
+  # The certificate belongs to that registry: a running one serves the copy it
+  # read at startup, so keeping the files without the container would leave
+  # cluster-up reusing a certificate nothing is presenting any more.
+  rm -rf "${REGISTRY_CERT_DIR}"
+  ok "registry certificate removed"
 fi

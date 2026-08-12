@@ -1,5 +1,0 @@
--- Baseline migration for payment-service.
---
--- Schema lands in Phase 3 (payments + refunds, idempotent per reservation).
--- Kept intentionally empty so Flyway owns the schema history table from the
--- very first boot rather than being retrofitted once real tables exist.

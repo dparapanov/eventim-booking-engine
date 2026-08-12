@@ -23,3 +23,7 @@ local.properties
 # kbld / imgpkg lock files are generated during PUBLISH
 .imgpkg/bundle.lock.yml
 **/*.lock.yml
+
+
+# Working notes, not part of the deliverable.
+specs/

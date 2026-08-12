@@ -7,7 +7,7 @@ images:
       - resolved:
           tag: 0.1.0
           url: localhost:5001/payment-service:0.1.0
-  image: localhost:5001/payment-service@sha256:5c82d8547dc894102f165a86fa830aa93ed2b1c1808cf7f2898adbfdc1dbbc73
+  image: localhost:5001/payment-service@sha256:a15801d6f50ff9ceb536499a32a42f377fe4ae35494ded7c3deb80d5f5e21d4d
 - annotations:
     kbld.carvel.dev/id: postgres:17-alpine
     kbld.carvel.dev/origins: |

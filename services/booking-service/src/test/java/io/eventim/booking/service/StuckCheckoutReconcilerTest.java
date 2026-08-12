@@ -100,13 +100,8 @@ class StuckCheckoutReconcilerTest {
     void finishesInterruptedCheckout() {
         UUID reservationId = crashedAfterCharging();
         // The replay returns the original charge, exactly as the real service would.
-        when(payments.charge(any(), anyLong(), anyString(), any())).thenReturn(PaymentOutcomeDTO.builder()
-                .paymentId(UUID.randomUUID())
-                .reservationId(reservationId)
-                .status("SUCCEEDED")
-                .amountMinor(10000)
-                .currency("EUR")
-                .build());
+        when(payments.charge(any(), anyLong(), anyString(), any())).thenReturn(new PaymentOutcomeDTO(UUID.randomUUID(), reservationId, "SUCCEEDED",
+                10000, "EUR", null));
 
         reconciler.reconcile();
 
@@ -121,13 +116,8 @@ class StuckCheckoutReconcilerTest {
         UUID reservationId = crashedAfterCharging();
         jdbc.update("UPDATE seat SET held_until = now() - interval '1 second' WHERE held_by = ?",
                 reservationId);
-        when(payments.charge(any(), anyLong(), anyString(), any())).thenReturn(PaymentOutcomeDTO.builder()
-                .paymentId(UUID.randomUUID())
-                .reservationId(reservationId)
-                .status("SUCCEEDED")
-                .amountMinor(10000)
-                .currency("EUR")
-                .build());
+        when(payments.charge(any(), anyLong(), anyString(), any())).thenReturn(new PaymentOutcomeDTO(UUID.randomUUID(), reservationId, "SUCCEEDED",
+                10000, "EUR", null));
 
         reconciler.reconcile();
 
@@ -168,13 +158,8 @@ class StuckCheckoutReconcilerTest {
                     reservationId);
             jdbc.update("UPDATE reservation SET status = 'CONFIRMED', payment_id = ? WHERE id = ?",
                     UUID.randomUUID().toString(), reservationId);
-            return PaymentOutcomeDTO.builder()
-                    .paymentId(UUID.randomUUID())
-                    .reservationId(reservationId)
-                    .status("SUCCEEDED")
-                    .amountMinor(10000)
-                    .currency("EUR")
-                    .build();
+            return new PaymentOutcomeDTO(UUID.randomUUID(), reservationId, "SUCCEEDED",
+                10000, "EUR", null);
         });
 
         reconciler.reconcile();

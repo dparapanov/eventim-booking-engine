@@ -45,10 +45,7 @@ public class ReservationService {
         if (inventory.isEmpty() && !events.existsById(eventId)) {
             throw new EventNotFoundException(eventId);
         }
-        return Availability.builder()
-                .seats(inventory)
-                .asOf(seats.databaseNow())
-                .build();
+        return new Availability(inventory, seats.databaseNow());
     }
 
     @Transactional
@@ -73,8 +70,7 @@ public class ReservationService {
 
         int claimed = seats.claimSeats(eventId, distinctSeatIds, reservation.getId(), heldUntil);
         if (claimed != distinctSeatIds.size()) {
-            throw new SeatsUnavailableException(distinctSeatIds,
-                    seats.findUnavailableIds(eventId, distinctSeatIds, reservation.getId()));
+            throw new SeatsUnavailableException(distinctSeatIds);
         }
 
         List<Seat> held = seats.findByHeldBy(reservation.getId());
@@ -87,21 +83,14 @@ public class ReservationService {
                         .build())
                 .toList());
 
-        return ReservationSnapshot.builder()
-                .reservation(reservation)
-                .seats(held)
-                .asOf(now)
-                .build();
+        return new ReservationSnapshot(reservation, held, now);
     }
 
     @Transactional(readOnly = true)
     public ReservationSnapshot find(UUID reservationId) {
         Reservation reservation = reservations.findById(reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-        return ReservationSnapshot.builder()
-                .reservation(reservation)
-                .seats(seats.findByReservationId(reservationId))
-                .asOf(seats.databaseNow())
-                .build();
+        return new ReservationSnapshot(reservation,
+                seats.findByReservationId(reservationId), seats.databaseNow());
     }
 }

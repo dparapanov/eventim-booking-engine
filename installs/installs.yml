@@ -1,14 +1,4 @@
 #@ load("@ytt:data", "data")
-
-#! Unordered: each service waits for the database in an init container.
----
-apiVersion: v1
-kind: Secret
-metadata:
-  name: postgresql-values
-  namespace: #@ data.values.namespace
-stringData:
-  values.yml: #@ "namespace: " + data.values.namespace + "\n"
 ---
 apiVersion: packaging.carvel.dev/v1alpha1
 kind: PackageInstall
@@ -21,17 +11,17 @@ spec:
     refName: postgresql.eventim.io
     versionSelection:
       constraints: #@ data.values.version
-  values:
-  - secretRef:
-      name: postgresql-values
 ---
+#! The one values Secret worth having: the package ships replicas: 2, and this
+#! overrides it without touching the package. That split — the author sets a
+#! default, the operator overrides it — is the point of packaging.
 apiVersion: v1
 kind: Secret
 metadata:
   name: booking-service-values
   namespace: #@ data.values.namespace
 stringData:
-  values.yml: #@ "namespace: " + data.values.namespace + "\nreplicas: 2\n"
+  values.yml: "replicas: 3\n"
 ---
 apiVersion: packaging.carvel.dev/v1alpha1
 kind: PackageInstall
@@ -48,14 +38,6 @@ spec:
   - secretRef:
       name: booking-service-values
 ---
-apiVersion: v1
-kind: Secret
-metadata:
-  name: payment-service-values
-  namespace: #@ data.values.namespace
-stringData:
-  values.yml: #@ "namespace: " + data.values.namespace + "\n"
----
 apiVersion: packaging.carvel.dev/v1alpha1
 kind: PackageInstall
 metadata:
@@ -67,6 +49,3 @@ spec:
     refName: payment-service.eventim.io
     versionSelection:
       constraints: #@ data.values.version
-  values:
-  - secretRef:
-      name: payment-service-values

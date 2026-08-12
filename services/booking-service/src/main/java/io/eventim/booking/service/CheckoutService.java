@@ -9,12 +9,9 @@ import io.eventim.booking.domain.Seat;
 import io.eventim.booking.repository.ReservationRepository;
 import io.eventim.booking.repository.ReservationSeatRepository;
 import io.eventim.booking.repository.SeatRepository;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 import java.util.UUID;
-import lombok.Builder;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -25,6 +22,7 @@ public class CheckoutService {
 
     private static final String LOST_SEATS = "Hold expired before the seats could be booked";
 
+    private final ReservationService reservationService;
     private final ReservationRepository reservations;
     private final SeatRepository seats;
     private final ReservationSeatRepository reservationSeats;
@@ -152,33 +150,16 @@ public class CheckoutService {
             throw new ReservationNotChargeableException(
                     "Reservation " + reservationId + " covers no seats");
         }
-        Set<String> currencies =
-                new LinkedHashSet<>(covered.stream().map(Seat::getCurrency).toList());
-        if (currencies.size() > 1) {
-            throw new ReservationNotChargeableException("Reservation " + reservationId
-                    + " mixes currencies " + currencies + ", so it has no single total");
-        }
-        return Charge.builder()
-                .reservationId(reservationId)
-                .amountMinor(reservationSeats.totalMinor(reservationId))
-                .currency(currencies.iterator().next())
-                .seatCount(covered.size())
-                .build();
+        return new Charge(reservationId,
+                reservationSeats.totalMinor(reservationId),
+                covered.getFirst().getCurrency(),
+                covered.size());
     }
 
     private ReservationSnapshot view(UUID reservationId) {
-        return tx.execute(status -> {
-            Reservation reservation = reservations.findById(reservationId)
-                    .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-            return ReservationSnapshot.builder()
-                    .reservation(reservation)
-                    .seats(seats.findByReservationId(reservationId))
-                    .asOf(seats.databaseNow())
-                    .build();
-        });
+        return reservationService.find(reservationId);
     }
 
-    @Builder
     private record Charge(UUID reservationId, long amountMinor, String currency, int seatCount) {
     }
 }

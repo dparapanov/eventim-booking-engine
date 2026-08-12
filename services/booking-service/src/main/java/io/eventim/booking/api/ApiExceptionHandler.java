@@ -25,7 +25,6 @@ public class ApiExceptionHandler {
                         + "Reservations are all-or-nothing, so nothing was held.");
         problem.setTitle("Seats unavailable");
         problem.setProperty("requestedSeatIds", exception.getRequestedSeatIds());
-        problem.setProperty("unavailableSeatIds", exception.getUnavailableSeatIds());
         return problem;
     }
 

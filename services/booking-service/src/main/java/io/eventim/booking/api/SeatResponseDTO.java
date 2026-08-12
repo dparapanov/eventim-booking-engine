@@ -2,11 +2,9 @@ package io.eventim.booking.api;
 
 import io.eventim.booking.domain.Seat;
 import io.eventim.booking.domain.SeatStatus;
-import lombok.Builder;
 import java.time.Instant;
 import java.util.UUID;
 
-@Builder
 public record SeatResponseDTO(
         UUID id,
         String section,
@@ -21,15 +19,8 @@ public record SeatResponseDTO(
         boolean lapsed = seat.isClaimableAt(now);
         SeatStatus effective = lapsed ? SeatStatus.AVAILABLE : seat.getStatus();
         Instant heldUntil = effective == SeatStatus.HELD ? seat.getHeldUntil() : null;
-        return SeatResponseDTO.builder()
-                .id(seat.getId())
-                .section(seat.getSection())
-                .rowLabel(seat.getRowLabel())
-                .number(seat.getNumber())
-                .priceMinor(seat.getPriceMinor())
-                .currency(seat.getCurrency())
-                .status(effective)
-                .heldUntil(heldUntil)
-                .build();
+        return new SeatResponseDTO(seat.getId(), seat.getSection(), seat.getRowLabel(),
+                seat.getNumber(), seat.getPriceMinor(), seat.getCurrency(),
+                effective, heldUntil);
     }
 }

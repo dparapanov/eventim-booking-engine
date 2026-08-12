@@ -2,7 +2,7 @@
 #
 # Compiles both services and pushes their images to the local registry.
 # Separate from setup.sh so a code change can be redeployed without rebuilding
-# the cluster. In production this is CI's job.
+# the cluster.
 #
 #   ./scripts/build-images.sh
 set -euo pipefail

@@ -99,11 +99,7 @@ class BookingControllerTest {
 
         String body = mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(CreateReservationRequestDTO.builder()
-                                .eventId(DEMO_EVENT)
-                                .seatIds(seatIds.stream().map(UUID::fromString).toList())
-                                .customerRef("customer-1")
-                                .build())))
+                        .content(json.writeValueAsString(new CreateReservationRequestDTO(DEMO_EVENT, seatIds.stream().map(UUID::fromString).toList(), "customer-1"))))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.status").value("HELD"))
                 .andExpect(jsonPath("$.seats", hasSize(2)))
@@ -118,31 +114,28 @@ class BookingControllerTest {
     }
 
     @Test
-    @DisplayName("a taken seat makes the whole request 409 and names the offender")
+    @DisplayName("a taken seat makes the whole request 409, holding none of them")
     void rejectsUnavailableSeats() throws Exception {
         List<String> seatIds = firstAvailableSeatIds(3);
         String taken = seatIds.getFirst();
 
         mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(CreateReservationRequestDTO.builder()
-                                .eventId(DEMO_EVENT)
-                                .seatIds(List.of(UUID.fromString(taken)))
-                                .customerRef("customer-1")
-                                .build())))
+                        .content(json.writeValueAsString(new CreateReservationRequestDTO(DEMO_EVENT, List.of(UUID.fromString(taken)), "customer-1"))))
                 .andExpect(status().isCreated());
 
         mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(CreateReservationRequestDTO.builder()
-                                .eventId(DEMO_EVENT)
-                                .seatIds(seatIds.stream().map(UUID::fromString).toList())
-                                .customerRef("customer-2")
-                                .build())))
+                        .content(json.writeValueAsString(new CreateReservationRequestDTO(DEMO_EVENT, seatIds.stream().map(UUID::fromString).toList(), "customer-2"))))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.title").value("Seats unavailable"))
-                .andExpect(jsonPath("$.unavailableSeatIds", hasSize(1)))
-                .andExpect(jsonPath("$.unavailableSeatIds[0]").value(taken));
+                .andExpect(jsonPath("$.requestedSeatIds", hasSize(3)));
+
+        // The two that were free must still be free: all or nothing.
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM seat WHERE id IN (?::uuid, ?::uuid) AND status = 'AVAILABLE'",
+                Integer.class, seatIds.get(1), seatIds.get(2)))
+                .isEqualTo(2);
     }
 
     @Test
@@ -152,11 +145,7 @@ class BookingControllerTest {
 
         mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(CreateReservationRequestDTO.builder()
-                                .eventId(DEMO_EVENT)
-                                .seatIds(List.of(UUID.fromString(seatId)))
-                                .customerRef("customer-1")
-                                .build())))
+                        .content(json.writeValueAsString(new CreateReservationRequestDTO(DEMO_EVENT, List.of(UUID.fromString(seatId)), "customer-1"))))
                 .andExpect(status().isCreated());
 
         jdbc.update("UPDATE seat SET held_until = now() - interval '1 second' WHERE id = ?::uuid",
@@ -182,11 +171,7 @@ class BookingControllerTest {
         List<String> seatIds = firstAvailableSeatIds(1);
         String body = mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(CreateReservationRequestDTO.builder()
-                                .eventId(DEMO_EVENT)
-                                .seatIds(List.of(UUID.fromString(seatIds.getFirst())))
-                                .customerRef("customer-1")
-                                .build())))
+                        .content(json.writeValueAsString(new CreateReservationRequestDTO(DEMO_EVENT, List.of(UUID.fromString(seatIds.getFirst())), "customer-1"))))
                 .andExpect(status().isCreated())
                 .andReturn().getResponse().getContentAsString();
         String reservationId = json.readTree(body).get("reservationId").asString();
@@ -213,11 +198,7 @@ class BookingControllerTest {
     void rejectsEmptyRequest() throws Exception {
         mvc.perform(post("/v1/reservations")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(json.writeValueAsString(CreateReservationRequestDTO.builder()
-                                .eventId(DEMO_EVENT)
-                                .seatIds(List.of())
-                                .customerRef("customer-1")
-                                .build())))
+                        .content(json.writeValueAsString(new CreateReservationRequestDTO(DEMO_EVENT, List.of(), "customer-1"))))
                 .andExpect(status().isBadRequest());
     }
 

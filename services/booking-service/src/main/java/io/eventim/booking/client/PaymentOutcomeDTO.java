@@ -1,9 +1,7 @@
 package io.eventim.booking.client;
 
-import lombok.Builder;
 import java.util.UUID;
 
-@Builder
 public record PaymentOutcomeDTO(
         UUID paymentId,
         UUID reservationId,

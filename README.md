@@ -36,7 +36,6 @@ brew install ytt kbld kapp imgpkg vendir kctrl kind kubernetes-cli
 ./gradlew :services:booking-service:bootRun   # run it (starts Postgres too)
 
 ./scripts/cluster-up.sh          # registry + 3-node kind cluster + kapp-controller
-./scripts/verify-platform.sh     # prove push -> fetch -> ytt -> kbld -> kapp works
 ./scripts/setup.sh               # the full path: build, publish, reconcile, verify
 ./scripts/cluster-down.sh        # tear the cluster down
 ```

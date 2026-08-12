@@ -2,10 +2,8 @@ package io.eventim.payment.api;
 
 import io.eventim.payment.domain.Payment;
 import io.eventim.payment.domain.PaymentStatus;
-import lombok.Builder;
 import java.util.UUID;
 
-@Builder
 public record PaymentResponseDTO(
         UUID paymentId,
         UUID reservationId,
@@ -15,13 +13,8 @@ public record PaymentResponseDTO(
         String failureReason) {
 
     public static PaymentResponseDTO of(Payment payment) {
-        return PaymentResponseDTO.builder()
-                .paymentId(payment.getId())
-                .reservationId(payment.getReservationId())
-                .status(payment.getStatus())
-                .amountMinor(payment.getAmountMinor())
-                .currency(payment.getCurrency())
-                .failureReason(payment.getFailureReason())
-                .build();
+        return new PaymentResponseDTO(payment.getId(), payment.getReservationId(),
+                payment.getStatus(), payment.getAmountMinor(),
+                payment.getCurrency(), payment.getFailureReason());
     }
 }
