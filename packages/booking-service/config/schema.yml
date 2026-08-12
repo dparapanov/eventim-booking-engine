@@ -1,0 +1,18 @@
+#@data/values-schema
+---
+#@schema/desc "Namespace the service is deployed into"
+namespace: eventim
+#@schema/desc "Service image; kbld rewrites this to a digest at packaging time"
+image: localhost:5001/booking-service:0.1.0
+#@schema/desc "Replica count"
+replicas: 2
+#@schema/desc "Host of the shared Postgres service"
+databaseHost: postgres
+#@schema/desc "Database this service owns"
+databaseName: booking
+#@schema/desc "Name of the secret holding the database credentials"
+databaseSecret: postgres
+#@schema/desc "Base URL of the payment service"
+paymentBaseUrl: http://payment-service:8081
+#@schema/desc "How long a hold survives; the brief requires five minutes"
+holdTtl: 5m

@@ -1,0 +1,9 @@
+#@data/values-schema
+---
+#@schema/desc "Package version, and the object-name suffix of every Package CR"
+version: "0.1.0"
+#@schema/desc "Digest-pinned bundle for each component, addressed as kapp-controller reaches the registry"
+bundles:
+  postgresql: ""
+  bookingService: ""
+  paymentService: ""

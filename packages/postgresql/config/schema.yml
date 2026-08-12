@@ -1,0 +1,12 @@
+#@data/values-schema
+---
+#@schema/desc "Namespace the database is deployed into"
+namespace: eventim
+#@schema/desc "Postgres image; kbld rewrites this to a digest at packaging time"
+image: postgres:17-alpine
+#@schema/desc "Size of the data volume"
+storage: 1Gi
+#@schema/desc "Superuser shared by both services, each with its own database"
+username: eventim
+#@schema/desc "Superuser password"
+password: eventim

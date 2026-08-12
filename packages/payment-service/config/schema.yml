@@ -1,0 +1,16 @@
+#@data/values-schema
+---
+#@schema/desc "Namespace the service is deployed into"
+namespace: eventim
+#@schema/desc "Service image; kbld rewrites this to a digest at packaging time"
+image: localhost:5001/payment-service:0.1.0
+#@schema/desc "Replica count"
+replicas: 1
+#@schema/desc "Host of the shared Postgres service"
+databaseHost: postgres
+#@schema/desc "Database this service owns"
+databaseName: payment
+#@schema/desc "Name of the secret holding the database credentials"
+databaseSecret: postgres
+#@schema/desc "Upper bound on the X-Simulate-Delay-Ms header"
+maxSimulatedDelay: 30s

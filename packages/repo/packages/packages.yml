@@ -1,0 +1,91 @@
+#@ load("@ytt:data", "data")
+
+#! Package CRs for the repository bundle. The image is a digest resolved at
+#! publish time and addressed as kapp-controller reaches the registry, which is
+#! not how the kubelet reaches it — see docs/packaging.md.
+---
+apiVersion: data.packaging.carvel.dev/v1alpha1
+kind: PackageMetadata
+metadata:
+  name: postgresql.eventim.io
+spec:
+  displayName: PostgreSQL
+  shortDescription: Shared database for both services
+---
+apiVersion: data.packaging.carvel.dev/v1alpha1
+kind: Package
+metadata:
+  name: #@ "postgresql.eventim.io." + data.values.version
+spec:
+  refName: postgresql.eventim.io
+  version: #@ data.values.version
+  template:
+    spec:
+      fetch:
+      - imgpkgBundle:
+          image: #@ data.values.bundles.postgresql
+      template:
+      #! Scoped to config/ on purpose: templating the whole bundle would feed ytt
+      #! the .imgpkg/images.yml lock, which kapp then rejects as a resource.
+      - ytt:
+          paths: ["config"]
+      - kbld:
+          paths: ["-", ".imgpkg/images.yml"]
+      deploy:
+      - kapp: {}
+---
+apiVersion: data.packaging.carvel.dev/v1alpha1
+kind: PackageMetadata
+metadata:
+  name: booking-service.eventim.io
+spec:
+  displayName: Booking Service
+  shortDescription: Seat inventory, holds and checkout
+---
+apiVersion: data.packaging.carvel.dev/v1alpha1
+kind: Package
+metadata:
+  name: #@ "booking-service.eventim.io." + data.values.version
+spec:
+  refName: booking-service.eventim.io
+  version: #@ data.values.version
+  template:
+    spec:
+      fetch:
+      - imgpkgBundle:
+          image: #@ data.values.bundles.bookingService
+      template:
+      - ytt:
+          paths: ["config"]
+      - kbld:
+          paths: ["-", ".imgpkg/images.yml"]
+      deploy:
+      - kapp: {}
+---
+apiVersion: data.packaging.carvel.dev/v1alpha1
+kind: PackageMetadata
+metadata:
+  name: payment-service.eventim.io
+spec:
+  displayName: Payment Service
+  shortDescription: Idempotent charges and refunds
+---
+apiVersion: data.packaging.carvel.dev/v1alpha1
+kind: Package
+metadata:
+  name: #@ "payment-service.eventim.io." + data.values.version
+spec:
+  refName: payment-service.eventim.io
+  version: #@ data.values.version
+  template:
+    spec:
+      fetch:
+      - imgpkgBundle:
+          image: #@ data.values.bundles.paymentService
+      template:
+      - ytt:
+          paths: ["config"]
+      - kbld:
+          paths: ["-", ".imgpkg/images.yml"]
+      deploy:
+      - kapp: {}

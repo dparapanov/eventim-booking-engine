@@ -1,0 +1,8 @@
+#@data/values-schema
+---
+#@schema/desc "Namespace everything is installed into"
+namespace: eventim
+#@schema/desc "Package version to install"
+version: "0.1.0"
+#@schema/desc "Digest-pinned PackageRepository bundle, addressed as kapp-controller reaches the registry"
+repositoryBundle: ""

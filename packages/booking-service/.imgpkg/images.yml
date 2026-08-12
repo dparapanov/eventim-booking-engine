@@ -1,0 +1,18 @@
+---
+apiVersion: imgpkg.carvel.dev/v1alpha1
+images:
+- annotations:
+    kbld.carvel.dev/id: localhost:5001/booking-service:0.1.0
+    kbld.carvel.dev/origins: |
+      - resolved:
+          tag: 0.1.0
+          url: localhost:5001/booking-service:0.1.0
+  image: localhost:5001/booking-service@sha256:7fcc9b1b79b4291d453f4c60dbad4df950e52eb3e1cc033194a96452203a5106
+- annotations:
+    kbld.carvel.dev/id: postgres:17-alpine
+    kbld.carvel.dev/origins: |
+      - resolved:
+          tag: 17-alpine
+          url: postgres:17-alpine
+  image: index.docker.io/library/postgres@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193
+kind: ImagesLock

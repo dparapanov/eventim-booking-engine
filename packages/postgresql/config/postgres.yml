@@ -1,0 +1,111 @@
+#@ load("@ytt:data", "data")
+
+#@ labels = {"app.kubernetes.io/name": "postgres", "app.kubernetes.io/part-of": "eventim"}
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: postgres
+  namespace: #@ data.values.namespace
+  labels: #@ labels
+type: Opaque
+stringData:
+  POSTGRES_USER: #@ data.values.username
+  POSTGRES_PASSWORD: #@ data.values.password
+  #! The booking database is created by the image itself; the payment one needs
+  #! the init script below, because POSTGRES_DB only ever creates one.
+  POSTGRES_DB: booking
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: postgres-init
+  namespace: #@ data.values.namespace
+  labels: #@ labels
+data:
+  10-databases.sql: #@ "CREATE DATABASE payment OWNER " + data.values.username + ";"
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-data
+  namespace: #@ data.values.namespace
+  labels: #@ labels
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: #@ data.values.storage
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: postgres
+  namespace: #@ data.values.namespace
+  labels: #@ labels
+spec:
+  #! One writer. The concurrency guarantee is enforced by row locks inside a
+  #! single Postgres, so a second replica would not be a second writer anyway.
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels: #@ labels
+  template:
+    metadata:
+      labels: #@ labels
+    spec:
+      containers:
+      - name: postgres
+        image: #@ data.values.image
+        ports:
+        - containerPort: 5432
+          name: postgres
+        envFrom:
+        - secretRef:
+            name: postgres
+        env:
+        - name: PGDATA
+          value: /var/lib/postgresql/data/pgdata
+        volumeMounts:
+        - name: data
+          mountPath: /var/lib/postgresql/data
+        - name: init
+          mountPath: /docker-entrypoint-initdb.d
+        readinessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -U
+            - #@ data.values.username
+            - -d
+            - booking
+          initialDelaySeconds: 5
+          periodSeconds: 5
+        livenessProbe:
+          exec:
+            command:
+            - pg_isready
+            - -U
+            - #@ data.values.username
+          initialDelaySeconds: 20
+          periodSeconds: 20
+      volumes:
+      - name: data
+        persistentVolumeClaim:
+          claimName: postgres-data
+      - name: init
+        configMap:
+          name: postgres-init
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: postgres
+  namespace: #@ data.values.namespace
+  labels: #@ labels
+spec:
+  selector: #@ labels
+  ports:
+  - port: 5432
+    targetPort: postgres

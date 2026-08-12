@@ -1,0 +1,38 @@
+#@ load("@ytt:data", "data")
+
+#! kapp-controller acts as this account when installing packages. Scoped to one
+#! namespace and to the kinds the packages actually create, rather than the
+#! cluster-admin binding the Carvel examples reach for.
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: eventim-installer
+  namespace: #@ data.values.namespace
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: eventim-installer
+  namespace: #@ data.values.namespace
+rules:
+- apiGroups: [""]
+  resources: ["configmaps", "secrets", "services", "persistentvolumeclaims", "pods"]
+  verbs: ["*"]
+- apiGroups: ["apps"]
+  resources: ["deployments", "replicasets"]
+  verbs: ["*"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: eventim-installer
+  namespace: #@ data.values.namespace
+subjects:
+- kind: ServiceAccount
+  name: eventim-installer
+  namespace: #@ data.values.namespace
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: eventim-installer

@@ -1,0 +1,78 @@
+#@ load("@ytt:data", "data")
+
+#@ labels = {"app.kubernetes.io/name": "payment-service", "app.kubernetes.io/part-of": "eventim"}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment-service
+  namespace: #@ data.values.namespace
+  labels: #@ labels
+spec:
+  replicas: #@ data.values.replicas
+  selector:
+    matchLabels: #@ labels
+  template:
+    metadata:
+      labels: #@ labels
+    spec:
+      #! Flyway fails fast if the database is not accepting connections, so wait
+      #! here rather than crash-looping the application container.
+      initContainers:
+      - name: wait-for-postgres
+        image: postgres:17-alpine
+        command:
+        - sh
+        - -c
+        - #@ "until pg_isready -h " + data.values.databaseHost + " -U $POSTGRES_USER; do sleep 2; done"
+        envFrom:
+        - secretRef:
+            name: #@ data.values.databaseSecret
+      containers:
+      - name: payment-service
+        image: #@ data.values.image
+        ports:
+        - containerPort: 8081
+          name: http
+        env:
+        - name: SERVER_PORT
+          value: "8081"
+        - name: DB_URL
+          value: #@ "jdbc:postgresql://" + data.values.databaseHost + ":5432/" + data.values.databaseName
+        - name: DB_USERNAME
+          valueFrom:
+            secretKeyRef:
+              name: #@ data.values.databaseSecret
+              key: POSTGRES_USER
+        - name: DB_PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: #@ data.values.databaseSecret
+              key: POSTGRES_PASSWORD
+        - name: EVENTIM_PAYMENT_MAX_SIMULATED_DELAY
+          value: #@ data.values.maxSimulatedDelay
+        readinessProbe:
+          httpGet:
+            path: /actuator/health/readiness
+            port: http
+          initialDelaySeconds: 10
+          periodSeconds: 5
+          failureThreshold: 30
+        livenessProbe:
+          httpGet:
+            path: /actuator/health/liveness
+            port: http
+          initialDelaySeconds: 45
+          periodSeconds: 15
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: payment-service
+  namespace: #@ data.values.namespace
+  labels: #@ labels
+spec:
+  selector: #@ labels
+  ports:
+  - port: 8081
+    targetPort: http
