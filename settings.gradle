@@ -8,3 +8,4 @@ rootProject.name = 'eventim-booking-engine'
 
 include ':services:booking-service'
 include ':services:payment-service'
+include ':e2e'

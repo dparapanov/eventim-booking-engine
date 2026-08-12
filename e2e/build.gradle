@@ -1,0 +1,33 @@
+plugins {
+    id 'java'
+}
+
+description = 'End-to-end tests against a deployed stack'
+
+dependencies {
+    testImplementation libs.jackson.databind
+    testImplementation libs.junit.jupiter
+    testImplementation libs.assertj.core
+    testImplementation libs.awaitility
+    testRuntimeOnly libs.junit.platform.launcher
+}
+
+// These need a running cluster, so they must not join `./gradlew build`.
+tasks.named('test') { enabled = false }
+
+tasks.register('e2eTest', Test) {
+    group = 'verification'
+    description = 'Runs the end-to-end tests against the deployed stack'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform()
+    // Always re-run: the environment changes underneath us, not the inputs.
+    outputs.upToDateWhen { false }
+    systemProperty 'booking.url', System.getProperty('booking.url', 'http://localhost:18080')
+    systemProperty 'payment.url', System.getProperty('payment.url', 'http://localhost:18081')
+    testLogging {
+        events 'passed', 'failed'
+        showStandardStreams = true
+        exceptionFormat = 'full'
+    }
+}
