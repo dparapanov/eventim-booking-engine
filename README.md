@@ -7,9 +7,13 @@ kapp-controller.
 The design goal that drives everything else: **no double-bookings and no leaked
 inventory**, under traffic spikes, slow payments, and process failures.
 
-> **Status: skeleton.** The repository structure, build, and local platform are
-> in place and working. Application logic lands in the phases listed at the
-> bottom of this file.
+```bash
+./scripts/setup.sh
+```
+
+One command, clean machine to a verified running stack in about three and a
+half minutes. It ends by proving the guarantee against the deployed cluster:
+fifty concurrent requests for a single seat, one `201`, forty-nine `409`s.
 
 ## Requirements
 
@@ -33,7 +37,7 @@ brew install ytt kbld kapp imgpkg vendir kctrl kind kubernetes-cli
 
 ./scripts/cluster-up.sh          # registry + 3-node kind cluster + kapp-controller
 ./scripts/verify-platform.sh     # prove push -> fetch -> ytt -> kbld -> kapp works
-./scripts/setup.sh               # the full deliverable path (Phases 5-7)
+./scripts/setup.sh               # the full path: build, publish, reconcile, verify
 ./scripts/cluster-down.sh        # tear the cluster down
 ```
 
@@ -43,6 +47,65 @@ Two commands worth knowing when something looks wrong:
 kubectl get packagerepositories,packageinstalls,pods -n eventim   # what is deployed
 curl -sk https://localhost:5001/v2/_catalog                       # what was published
 ```
+
+## The API
+
+Three endpoints, as the brief specifies. A demo event with 40 seats is seeded by
+migration under a fixed id, so nothing has to be looked up first.
+
+```bash
+EVENT=11111111-1111-1111-1111-111111111111
+BOOKING=http://localhost:18080
+
+# real-time availability: AVAILABLE, HELD or BOOKED
+curl -s $BOOKING/v1/events/$EVENT/seats | jq '.[:3]'
+
+# hold specific seats for five minutes, all of them or none
+SEATS=$(curl -s $BOOKING/v1/events/$EVENT/seats \
+        | jq -c '[.[] | select(.status=="AVAILABLE") | .id][:2]')
+RESERVATION=$(curl -s -X POST $BOOKING/v1/reservations \
+  -H 'Content-Type: application/json' \
+  -d "{\"eventId\":\"$EVENT\",\"seatIds\":$SEATS,\"customerRef\":\"me\"}" \
+  | jq -r .reservationId)
+
+# pay and book. The amount is computed from the reservation, never sent by the caller
+curl -s -X POST $BOOKING/v1/checkout -H 'Content-Type: application/json' \
+  -d "{\"reservationId\":\"$RESERVATION\",\"paymentMethod\":\"card-token\"}" | jq
+```
+
+### Making it fail on purpose
+
+Two headers on `POST /v1/checkout` are passed through to the payment service, so
+every failure path is reachable from one call.
+
+| Header | What happens |
+| --- | --- |
+| `X-Simulate-Failure: decline` | `402`, reservation `FAILED`, seats released |
+| `X-Simulate-Failure: error` | `503`, reservation left `PAYMENT_PENDING` for the reconciler |
+| `X-Simulate-Delay-Ms: 2000` | the provider is slow; checkout still succeeds |
+| `X-Simulate-Delay-Ms: 20000` | exceeds the 10s read timeout, so the reconciler finishes the job |
+
+```bash
+curl -s -X POST $BOOKING/v1/checkout -H 'Content-Type: application/json' \
+  -H 'X-Simulate-Failure: decline' \
+  -d "{\"reservationId\":\"$RESERVATION\",\"paymentMethod\":\"bad-card\"}" | jq
+```
+
+To watch a hold lapse mid-payment — the case that ends in an automatic refund —
+shorten the hold rather than waiting five minutes, then pay slowly:
+
+```bash
+kubectl set env deploy/booking-service -n eventim EVENTIM_BOOKING_HOLD_TTL=3s
+# ...hold a seat, then check out with X-Simulate-Delay-Ms: 6000
+```
+
+The result is a `409`, the reservation in `REFUNDED`, the seat back to
+`AVAILABLE`, and a refund row in the payment database — both invariants holding
+while the two of them briefly disagreed.
+
+That edit is drift, and kapp-controller undoes it on its next sync: the packaged
+value is the source of truth, and the cluster pulls itself back to it. Changing
+it properly means editing the value in `installs/` and re-running `setup.sh`.
 
 ## Development loop
 
@@ -214,11 +277,11 @@ Full plan, decisions and cut list: [specs/plan.md](specs/plan.md).
 | 1 | Seat/reservation schema and the concurrency core | **done** |
 | 2 | Booking API: seats, reservations | **done** |
 | 3 | Payment API: payments, refunds, idempotency, simulation headers | **done** |
-| 4 | Checkout saga, compensation, reconciler | next |
-| 5 | Images (BUILD stage) | |
-| 6 | Carvel packaging (PUBLISH + RECONCILE stages) | |
-| 7 | setup.sh end to end | |
-| 8 | Load and chaos testing, trade-off docs, demo | |
+| 4 | Checkout saga, compensation, reconciler | **done** |
+| 5 | Images (BUILD stage) | **done** |
+| 6 | Carvel packaging (PUBLISH + RECONCILE stages) | **done** |
+| 7 | setup.sh end to end | **done** |
+| 8 | Load and chaos testing, trade-off docs, demo | in progress |
 
 The guarantee the assignment is graded on is already in place: seat acquisition
 is a single atomic conditional `UPDATE` whose affected-row count must equal the
