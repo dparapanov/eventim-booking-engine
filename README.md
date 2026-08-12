@@ -107,6 +107,41 @@ That edit is drift, and kapp-controller undoes it on its next sync: the packaged
 value is the source of truth, and the cluster pulls itself back to it. Changing
 it properly means editing the value in `installs/` and re-running `setup.sh`.
 
+### Killing it mid-payment
+
+The hardest case is a process that dies between taking the money and booking
+the seats. Start a slow checkout, then destroy every replica serving it:
+
+```bash
+curl -s -X POST $BOOKING/v1/checkout -H 'Content-Type: application/json' \
+  -H 'X-Simulate-Delay-Ms: 15000' \
+  -d "{\"reservationId\":\"$RESERVATION\",\"paymentMethod\":\"card\"}" &
+
+kubectl delete pod -n eventim -l app.kubernetes.io/name=booking-service \
+  --grace-period=0 --force
+```
+
+The caller gets nothing: the connection dies with the pod. The reservation is
+left in `PAYMENT_PENDING`, which is the durable record that a payment was in
+flight — there is no outbox table, because the reservation row already is one.
+
+About twenty seconds after the replicas come back, the reconciler finds it,
+replays the charge, and finishes the booking:
+
+```
+reservation right after restart: PAYMENT_PENDING
+  → CONFIRMED after 20s
+
+charges recorded for this reservation: 1
+refunds: 0
+seats booked to it: 2
+```
+
+One charge, not two. Replaying is safe because `POST /v1/payments` is idempotent
+per reservation, so the reconciler learns the original outcome instead of taking
+more money — which is what makes an unknown outcome recoverable rather than a
+guess.
+
 ## Development loop
 
 Local iteration never touches Kubernetes. `compose.yaml` runs one Postgres with
