@@ -15,14 +15,11 @@ require_docker
 
 VERSION="$(app_version)"
 
-# No Gradle task removes an artifact it did not create, so a version bump leaves
-# the previous release's jar behind and build/libs starts depending on release
-# history. Clearing the jars is cheap; `clean` would also throw away the
-# compiled classes and make every deploy a full rebuild.
-rm -f "${REPO_ROOT}"/services/*/build/libs/*.jar
-
 log "compiling (tests are run separately by ./gradlew build)"
-"${REPO_ROOT}/gradlew" --quiet --project-dir "${REPO_ROOT}" \
+# clean, so build/libs cannot hold a jar from an earlier version: no Gradle task
+# removes an artifact it did not create, and a stale one is how an image ends up
+# silently running the previous release.
+"${REPO_ROOT}/gradlew" --quiet --project-dir "${REPO_ROOT}" clean \
   :services:booking-service:bootJar :services:payment-service:bootJar
 
 for service in booking-service payment-service; do
