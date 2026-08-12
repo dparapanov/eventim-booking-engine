@@ -16,3 +16,5 @@ databaseSecret: postgres
 paymentBaseUrl: http://payment-service:8081
 #@schema/desc "How long a hold survives; the brief requires five minutes"
 holdTtl: 5m
+#@schema/desc "NodePort that the kind cluster maps to a host port"
+nodePort: 30080

@@ -14,3 +14,5 @@ databaseName: payment
 databaseSecret: postgres
 #@schema/desc "Upper bound on the X-Simulate-Delay-Ms header"
 maxSimulatedDelay: 30s
+#@schema/desc "NodePort that the kind cluster maps to a host port"
+nodePort: 30081

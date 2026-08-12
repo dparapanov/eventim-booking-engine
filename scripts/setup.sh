@@ -31,20 +31,30 @@ stage "BUILD  compile services and bake images   (CI's job in production)"
 # ---------------------------------------------------------------------------
 stage "PUBLISH  push images and package bundles  (CI's job in production)"
 # ---------------------------------------------------------------------------
-# Phase 6. Planned:
-#   kbld resolves logical image names to digests and pushes
-#   imgpkg push each packages/<component> bundle
-#   imgpkg push the packages/repo bundle carrying the Package/PackageMetadata CRs
-warn "PUBLISH not implemented yet (Phase 6)"
+"${REPO_ROOT}/scripts/publish-packages.sh"
 
 # ---------------------------------------------------------------------------
 stage "RECONCILE  hand off to the cluster        (never CI's job)"
 # ---------------------------------------------------------------------------
-# Phase 6/7. Planned:
-#   kapp deploy the PackageRepository
-#   kapp deploy installs/ (PackageInstall CRs + values Secret + RBAC)
-#   wait for reconciliation, then run scripts/smoke-test.sh
-warn "RECONCILE not implemented yet (Phase 6/7)"
+# Everything above ended at a digest in the registry. From here the cluster
+# pulls: kapp only applies the CRs, and kapp-controller does the fetching,
+# templating and deploying on its own.
+REPO_DIGEST="$(cat "${REPO_ROOT}/.local/repo-digest")"
+ytt --file "${REPO_ROOT}/installs/" \
+    --data-value "repositoryBundle=${REGISTRY_IN_CLUSTER}/packages/repo@${REPO_DIGEST}" \
+  | kapp deploy --app eventim-installs --namespace "${APP_NAMESPACE}" --file - --yes
+
+log "waiting for rollouts"
+for deployment in postgres booking-service payment-service; do
+  kubectl rollout status "deploy/${deployment}" -n "${APP_NAMESPACE}" --timeout=5m
+done
+
+# ---------------------------------------------------------------------------
+stage "VERIFY  end to end against the deployed stack"
+# ---------------------------------------------------------------------------
+"${REPO_ROOT}/scripts/smoke-test.sh"
 
 printf '\n'
-ok "platform ready — application stages land in Phases 5-7"
+ok "eventim-booking-engine ${VERSION} is deployed and answering"
+log "booking  http://localhost:${BOOKING_HOST_PORT}"
+log "payment  http://localhost:${PAYMENT_HOST_PORT}"

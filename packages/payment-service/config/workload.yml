@@ -72,7 +72,11 @@ metadata:
   namespace: #@ data.values.namespace
   labels: #@ labels
 spec:
+  #! NodePort so the kind extraPortMappings in scripts/kind/cluster.yaml.tpl can
+  #! reach it: the same URL then works locally and against the cluster.
+  type: NodePort
   selector: #@ labels
   ports:
   - port: 8081
     targetPort: http
+    nodePort: #@ data.values.nodePort
