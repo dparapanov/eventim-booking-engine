@@ -8,6 +8,7 @@ import io.eventim.booking.service.ReservationNotChargeableException;
 import io.eventim.booking.service.SeatsLostException;
 import io.eventim.booking.service.ReservationNotFoundException;
 import io.eventim.booking.service.SeatsUnavailableException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -81,6 +82,26 @@ public class ApiExceptionHandler {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(
                 HttpStatus.INTERNAL_SERVER_ERROR, exception.getMessage());
         problem.setTitle("Reservation cannot be charged");
+        return problem;
+    }
+
+    /**
+     * Two requests whose seat sets overlap can be planned with different row-lock
+     * orders, and Postgres breaks the cycle by aborting one with 40P01. Nothing
+     * is written, so the caller can simply try again — a 409 says that, where the
+     * default 500 would suggest the service is broken.
+     *
+     * <p>Caught at the parent rather than DeadlockLoserDataAccessException: that
+     * subclass is deprecated in Spring 7, and the translator turns the driver's
+     * SQLTransactionRollbackException into this type anyway. It also covers a
+     * lock that could not be acquired, which wants the same answer.
+     */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    ProblemDetail lockContention(PessimisticLockingFailureException exception) {
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "This request contended with another for the same seats and was rolled back. "
+                        + "Nothing was changed, so it is safe to retry.");
+        problem.setTitle("Contended with a concurrent request");
         return problem;
     }
 }

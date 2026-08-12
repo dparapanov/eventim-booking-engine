@@ -12,7 +12,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import io.eventim.booking.TestcontainersConfiguration;
-import io.eventim.booking.api.ReservationResponseDTO;
 import io.eventim.booking.client.PaymentClient;
 import io.eventim.booking.client.PaymentOutcomeDTO;
 import io.eventim.booking.client.PaymentSimulation;
@@ -99,10 +98,10 @@ class CheckoutServiceTest {
         UUID reservationId = hold(2);
         succeedingPayment(reservationId, 10000);
 
-        ReservationResponseDTO confirmed = checkout.checkout(reservationId, PaymentSimulation.NONE);
+        ReservationSnapshot confirmed = checkout.checkout(reservationId, PaymentSimulation.NONE);
 
-        assertThat(confirmed.status().name()).isEqualTo("CONFIRMED");
-        assertThat(confirmed.paymentId()).isNotBlank();
+        assertThat(confirmed.reservation().getStatus().name()).isEqualTo("CONFIRMED");
+        assertThat(confirmed.reservation().getPaymentId()).isNotBlank();
         assertThat(seats.findByReservationId(reservationId))
                 .allSatisfy(seat -> assertThat(seat.getStatus()).isEqualTo(SeatStatus.BOOKED));
     }
@@ -176,11 +175,11 @@ class CheckoutServiceTest {
         UUID reservationId = hold(2);
         succeedingPayment(reservationId, 10000);
 
-        ReservationResponseDTO first = checkout.checkout(reservationId, PaymentSimulation.NONE);
-        ReservationResponseDTO replay = checkout.checkout(reservationId, PaymentSimulation.NONE);
+        ReservationSnapshot first = checkout.checkout(reservationId, PaymentSimulation.NONE);
+        ReservationSnapshot replay = checkout.checkout(reservationId, PaymentSimulation.NONE);
 
-        assertThat(replay.status()).isEqualTo(first.status());
-        assertThat(replay.paymentId()).isEqualTo(first.paymentId());
+        assertThat(replay.reservation().getStatus()).isEqualTo(first.reservation().getStatus());
+        assertThat(replay.reservation().getPaymentId()).isEqualTo(first.reservation().getPaymentId());
         verify(payments, times(1)).charge(any(), anyLong(), anyString(), any());
     }
 
@@ -200,7 +199,7 @@ class CheckoutServiceTest {
     private UUID hold(int seatCount) {
         return reservationService
                 .hold(eventId, seatIds.subList(0, seatCount), "customer-1")
-                .reservationId();
+                .reservation().getId();
     }
 
     private void succeedingPayment(UUID reservationId, long amountMinor) {

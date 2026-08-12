@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import io.eventim.booking.TestcontainersConfiguration;
 import io.eventim.booking.domain.Event;
-import io.eventim.booking.api.ReservationResponseDTO;
 import io.eventim.booking.domain.Seat;
 import io.eventim.booking.domain.SeatStatus;
 import io.eventim.booking.repository.EventRepository;
@@ -90,17 +89,17 @@ class ReservationServiceTest {
     void holdsRequestedSeats() {
         List<UUID> requested = seatIds.subList(0, 3);
 
-        ReservationResponseDTO reservation = reservationService.hold(eventId, requested, "customer-1");
+        ReservationSnapshot reservation = reservationService.hold(eventId, requested, "customer-1");
 
-        assertThat(reservation.expiresAt()).isAfter(Instant.now());
-        assertThat(seats.findByHeldBy(reservation.reservationId()))
+        assertThat(reservation.reservation().getExpiresAt()).isAfter(Instant.now());
+        assertThat(seats.findByHeldBy(reservation.reservation().getId()))
                 .extracting(Seat::getId)
                 .containsExactlyInAnyOrderElementsOf(requested);
         assertThat(seats.findAllById(requested))
                 .allSatisfy(seat -> assertThat(seat.getStatus()).isEqualTo(SeatStatus.HELD));
         assertThat(jdbc.queryForObject(
                 "SELECT count(*) FROM reservation_seat WHERE reservation_id = ?",
-                Integer.class, reservation.reservationId()))
+                Integer.class, reservation.reservation().getId()))
                 .isEqualTo(3);
     }
 
@@ -125,26 +124,26 @@ class ReservationServiceTest {
     @Test
     @DisplayName("a lapsed hold is reclaimed by the next buyer, with no sweeper involved")
     void reclaimsExpiredHold() {
-        ReservationResponseDTO first = reservationService.hold(eventId, List.of(seatIds.get(0)), "customer-1");
+        ReservationSnapshot first = reservationService.hold(eventId, List.of(seatIds.get(0)), "customer-1");
 
         // Push the deadline into the past. Nothing else runs: the row still says
         // HELD, and no job touches it.
         jdbc.update("UPDATE seat SET held_until = now() - interval '1 second' WHERE held_by = ?",
-                first.reservationId());
+                first.reservation().getId());
 
-        ReservationResponseDTO second = reservationService.hold(eventId, List.of(seatIds.get(0)), "customer-2");
+        ReservationSnapshot second = reservationService.hold(eventId, List.of(seatIds.get(0)), "customer-2");
 
         Seat seat = seats.findById(seatIds.get(0)).orElseThrow();
-        assertThat(seat.getHeldBy()).isEqualTo(second.reservationId());
+        assertThat(seat.getHeldBy()).isEqualTo(second.reservation().getId());
         assertThat(seat.getStatus()).isEqualTo(SeatStatus.HELD);
     }
 
     @Test
     @DisplayName("a booked seat is never reclaimed, however old the hold")
     void neverReclaimsBookedSeat() {
-        ReservationResponseDTO first = reservationService.hold(eventId, List.of(seatIds.get(0)), "customer-1");
+        ReservationSnapshot first = reservationService.hold(eventId, List.of(seatIds.get(0)), "customer-1");
         jdbc.update("UPDATE seat SET status = 'BOOKED', held_until = now() - interval '1 hour' "
-                + "WHERE held_by = ?", first.reservationId());
+                + "WHERE held_by = ?", first.reservation().getId());
 
         assertThatExceptionOfType(SeatsUnavailableException.class)
                 .isThrownBy(() -> reservationService.hold(
@@ -171,7 +170,7 @@ class ReservationServiceTest {
                     try {
                         return reservationService
                                 .hold(eventId, List.of(contestedSeat), customer)
-                                .reservationId();
+                                .reservation().getId();
                     } catch (SeatsUnavailableException expected) {
                         rejected.incrementAndGet();
                         return null;
@@ -222,7 +221,7 @@ class ReservationServiceTest {
                 attempts.add(pool.submit(() -> {
                     startGun.await();
                     try {
-                        return reservationService.hold(eventId, contested, customer).reservationId();
+                        return reservationService.hold(eventId, contested, customer).reservation().getId();
                     } catch (SeatsUnavailableException expected) {
                         return null;
                     }

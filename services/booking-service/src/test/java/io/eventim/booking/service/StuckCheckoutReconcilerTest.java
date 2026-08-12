@@ -189,7 +189,7 @@ class StuckCheckoutReconcilerTest {
     @DisplayName("a healthy reservation is left alone")
     void ignoresReservationsThatAreNotStuck() {
         UUID reservationId = reservationService
-                .hold(eventId, seatIds.subList(0, 2), "customer-1").reservationId();
+                .hold(eventId, seatIds.subList(0, 2), "customer-1").reservation().getId();
 
         reconciler.reconcile();
 
@@ -200,7 +200,7 @@ class StuckCheckoutReconcilerTest {
     /** Leaves the reservation exactly as a process killed mid-checkout would. */
     private UUID crashedAfterCharging() {
         UUID reservationId = reservationService
-                .hold(eventId, seatIds.subList(0, 2), "customer-1").reservationId();
+                .hold(eventId, seatIds.subList(0, 2), "customer-1").reservation().getId();
         jdbc.update("UPDATE reservation SET status = 'PAYMENT_PENDING', payment_attempts = 1, "
                 + "last_attempt_at = now() - interval '5 minutes' WHERE id = ?", reservationId);
         return reservationId;

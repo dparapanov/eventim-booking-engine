@@ -1,6 +1,9 @@
 spring:
   application:
     name: booking-service
+  threads:
+    virtual:
+      enabled: true
   datasource:
     url: ${DB_URL:jdbc:postgresql://localhost:5432/booking}
     username: ${DB_USERNAME:eventim}

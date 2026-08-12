@@ -25,6 +25,7 @@ configure(subprojects.findAll { it.buildFile.exists() }) {
 
     tasks.withType(JavaCompile).configureEach {
         options.compilerArgs.add('-parameters')
+        options.compilerArgs.add('-Xlint:deprecation')
     }
 
     // Leave exactly one artifact in build/libs. The plain jar is unused, and its

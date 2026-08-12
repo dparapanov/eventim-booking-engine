@@ -1,6 +1,7 @@
 package io.eventim.booking.api;
 
 import io.eventim.booking.client.PaymentSimulation;
+import io.eventim.booking.service.Availability;
 import io.eventim.booking.service.CheckoutService;
 import io.eventim.booking.service.ReservationService;
 import jakarta.validation.Valid;
@@ -27,13 +28,17 @@ public class BookingController {
 
     @GetMapping("/events/{eventId}/seats")
     public List<SeatResponseDTO> seats(@PathVariable UUID eventId) {
-        return reservations.availability(eventId);
+        Availability availability = reservations.availability(eventId);
+        return availability.seats().stream()
+                .map(seat -> SeatResponseDTO.of(seat, availability.asOf()))
+                .toList();
     }
 
     @PostMapping("/reservations")
     @ResponseStatus(HttpStatus.CREATED)
     public ReservationResponseDTO reserve(@Valid @RequestBody CreateReservationRequestDTO request) {
-        return reservations.hold(request.eventId(), request.seatIds(), request.customerRef());
+        return ReservationResponseDTO.of(
+                reservations.hold(request.eventId(), request.seatIds(), request.customerRef()));
     }
 
     @PostMapping("/checkout")
@@ -41,11 +46,12 @@ public class BookingController {
             @Valid @RequestBody CheckoutRequestDTO request,
             @RequestHeader(value = "X-Simulate-Delay-Ms", required = false) String delayMs,
             @RequestHeader(value = "X-Simulate-Failure", required = false) String failure) {
-        return checkout.checkout(request.reservationId(), PaymentSimulation.builder().delayMs(delayMs).failure(failure).build());
+        return ReservationResponseDTO.of(checkout.checkout(request.reservationId(),
+                PaymentSimulation.builder().delayMs(delayMs).failure(failure).build()));
     }
 
     @GetMapping("/reservations/{reservationId}")
     public ReservationResponseDTO reservation(@PathVariable UUID reservationId) {
-        return reservations.find(reservationId);
+        return ReservationResponseDTO.of(reservations.find(reservationId));
     }
 }

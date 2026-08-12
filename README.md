@@ -162,6 +162,32 @@ client-supplied idempotency key in its own table, allowing many attempts per
 reservation with one charge per key. That is how real payment APIs do it, and it
 is deliberately not built here because nothing in the brief needs it.
 
+### Giving up strands money rather than inventory
+
+The reconciler stops after a fixed number of attempts and parks the reservation
+in `NEEDS_ATTENTION`. Because it can only reach that point when the payment
+service is unreachable, it cannot refund on the way out — so it releases the
+seats and leaves the charge, if one succeeded, for a human to reverse.
+
+That is a deliberate choice between the two invariants. "At most one owner per
+seat" is enforced structurally and no operator can repair leaked inventory by
+hand; a stranded payment is a support ticket. So the seats go back on sale and
+`NEEDS_ATTENTION` is the trace that says where to look. Retrying forever would
+protect neither and would let a single unreachable provider starve the batch.
+
+### Overlapping seat sets can deadlock, and that is answered with a 409
+
+Seat acquisition locks rows by `id IN (...)`; promoting and releasing them lock
+by `held_by`. Different predicates can be planned with different row-lock
+orders, so two transactions whose seat sets overlap can form a cycle. Postgres
+detects it and aborts one with `40P01`, having written nothing.
+
+Rather than force a global lock order with an `ORDER BY id ... FOR UPDATE`
+subselect — which would turn the single conditional `UPDATE` at the heart of the
+design into a lock-then-write pair — the loser is mapped to a `409` that says
+the request is safe to retry. The alternative buys prevention at the cost of the
+property that makes the acquisition easy to reason about.
+
 ### The simulated provider hides a harder problem
 
 This service *is* the payment provider, so recording the charge and making it

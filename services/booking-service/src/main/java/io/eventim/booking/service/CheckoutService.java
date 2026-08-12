@@ -1,6 +1,5 @@
 package io.eventim.booking.service;
 
-import io.eventim.booking.api.ReservationResponseDTO;
 import io.eventim.booking.client.PaymentClient;
 import io.eventim.booking.client.PaymentOutcomeDTO;
 import io.eventim.booking.client.PaymentSimulation;
@@ -10,7 +9,6 @@ import io.eventim.booking.domain.Seat;
 import io.eventim.booking.repository.ReservationRepository;
 import io.eventim.booking.repository.ReservationSeatRepository;
 import io.eventim.booking.repository.SeatRepository;
-import java.time.Instant;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -33,7 +31,7 @@ public class CheckoutService {
     private final PaymentClient payments;
     private final TransactionTemplate tx;
 
-    public ReservationResponseDTO checkout(UUID reservationId, PaymentSimulation simulation) {
+    public ReservationSnapshot checkout(UUID reservationId, PaymentSimulation simulation) {
         Optional<Charge> claimed = claim(reservationId);
         if (claimed.isEmpty()) {
             return view(reservationId);
@@ -46,11 +44,6 @@ public class CheckoutService {
                 reservationId, charge.amountMinor(), charge.currency(), simulation);
 
         return settle(charge, outcome);
-    }
-
-    public boolean claimForReconcile(UUID reservationId, Instant olderThan) {
-        return Boolean.TRUE.equals(tx.execute(status ->
-                reservations.claimForReconcile(reservationId, olderThan) == 1));
     }
 
     public void resume(UUID reservationId) {
@@ -71,6 +64,13 @@ public class CheckoutService {
                 PaymentSimulation.NONE));
     }
 
+    /**
+     * Gives up on a reservation the reconciler cannot finish, and deliberately
+     * lets the two invariants diverge: the seats go back on sale even though a
+     * charge may have succeeded. Inventory is enforced automatically and cannot
+     * be recovered by hand, whereas a stranded payment can — so the seats win,
+     * and NEEDS_ATTENTION is the trace a human follows to refund it.
+     */
     public void abandon(UUID reservationId, String reason) {
         tx.executeWithoutResult(status -> {
             if (reservations.abandon(reservationId, reason) == 1) {
@@ -97,7 +97,7 @@ public class CheckoutService {
         });
     }
 
-    private ReservationResponseDTO settle(Charge charge, PaymentOutcomeDTO outcome) {
+    private ReservationSnapshot settle(Charge charge, PaymentOutcomeDTO outcome) {
         UUID reservationId = charge.reservationId();
 
         if (!outcome.succeeded()) {
@@ -166,12 +166,15 @@ public class CheckoutService {
                 .build();
     }
 
-    private ReservationResponseDTO view(UUID reservationId) {
+    private ReservationSnapshot view(UUID reservationId) {
         return tx.execute(status -> {
             Reservation reservation = reservations.findById(reservationId)
                     .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-            return ReservationResponseDTO.of(reservation,
-                    seats.findByReservationId(reservationId), seats.databaseNow());
+            return ReservationSnapshot.builder()
+                    .reservation(reservation)
+                    .seats(seats.findByReservationId(reservationId))
+                    .asOf(seats.databaseNow())
+                    .build();
         });
     }
 

@@ -110,7 +110,7 @@ class BookingControllerTest {
                 .andExpect(jsonPath("$.totalMinor").value(24000))
                 .andReturn().getResponse().getContentAsString();
 
-        String reservationId = json.readTree(body).get("reservationId").asText();
+        String reservationId = json.readTree(body).get("reservationId").asString();
         mvc.perform(get("/v1/reservations/{id}", reservationId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("HELD"))
@@ -172,8 +172,40 @@ class BookingControllerTest {
                 .andReturn().getResponse().getContentAsString();
 
         JsonNode seat = findSeat(json.readTree(body), seatId);
-        assertThat(seat.get("status").asText()).isEqualTo("AVAILABLE");
+        assertThat(seat.get("status").asString()).isEqualTo("AVAILABLE");
         assertThat(seat.get("heldUntil").isNull()).isTrue();
+    }
+
+    @Test
+    @DisplayName("a lapsed reservation reads EXPIRED, agreeing with its own seats")
+    void lapsedReservationReadsExpired() throws Exception {
+        List<String> seatIds = firstAvailableSeatIds(1);
+        String body = mvc.perform(post("/v1/reservations")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(json.writeValueAsString(CreateReservationRequestDTO.builder()
+                                .eventId(DEMO_EVENT)
+                                .seatIds(List.of(UUID.fromString(seatIds.getFirst())))
+                                .customerRef("customer-1")
+                                .build())))
+                .andExpect(status().isCreated())
+                .andReturn().getResponse().getContentAsString();
+        String reservationId = json.readTree(body).get("reservationId").asString();
+
+        jdbc.update("UPDATE reservation SET expires_at = now() - interval '1 second' WHERE id = ?::uuid",
+                reservationId);
+        jdbc.update("UPDATE seat SET held_until = now() - interval '1 second' WHERE id = ?::uuid",
+                seatIds.getFirst());
+
+        // Both halves of one payload must tell the same story; the stored rows
+        // are untouched and still say HELD.
+        mvc.perform(get("/v1/reservations/{id}", reservationId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("EXPIRED"))
+                .andExpect(jsonPath("$.seats[0].status").value("AVAILABLE"));
+
+        assertThat(jdbc.queryForObject(
+                "SELECT status FROM reservation WHERE id = ?::uuid", String.class, reservationId))
+                .isEqualTo("HELD");
     }
 
     @Test
@@ -200,7 +232,7 @@ class BookingControllerTest {
 
     private JsonNode findSeat(JsonNode seats, String seatId) {
         for (JsonNode seat : seats) {
-            if (seat.get("id").asText().equals(seatId)) {
+            if (seat.get("id").asString().equals(seatId)) {
                 return seat;
             }
         }

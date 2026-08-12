@@ -1,7 +1,5 @@
 package io.eventim.booking.service;
 
-import io.eventim.booking.api.ReservationResponseDTO;
-import io.eventim.booking.api.SeatResponseDTO;
 import io.eventim.booking.domain.Reservation;
 import io.eventim.booking.domain.ReservationSeat;
 import io.eventim.booking.domain.ReservationStatus;
@@ -42,17 +40,19 @@ public class ReservationService {
     }
 
     @Transactional(readOnly = true)
-    public List<SeatResponseDTO> availability(UUID eventId) {
+    public Availability availability(UUID eventId) {
         List<Seat> inventory = seats.findByEventIdOrderBySectionAscRowLabelAscNumberAsc(eventId);
         if (inventory.isEmpty() && !events.existsById(eventId)) {
             throw new EventNotFoundException(eventId);
         }
-        Instant now = seats.databaseNow();
-        return inventory.stream().map(seat -> SeatResponseDTO.of(seat, now)).toList();
+        return Availability.builder()
+                .seats(inventory)
+                .asOf(seats.databaseNow())
+                .build();
     }
 
     @Transactional
-    public ReservationResponseDTO hold(UUID eventId, List<UUID> seatIds, String customerRef) {
+    public ReservationSnapshot hold(UUID eventId, List<UUID> seatIds, String customerRef) {
         if (!events.existsById(eventId)) {
             throw new EventNotFoundException(eventId);
         }
@@ -87,14 +87,21 @@ public class ReservationService {
                         .build())
                 .toList());
 
-        return ReservationResponseDTO.of(reservation, held, now);
+        return ReservationSnapshot.builder()
+                .reservation(reservation)
+                .seats(held)
+                .asOf(now)
+                .build();
     }
 
     @Transactional(readOnly = true)
-    public ReservationResponseDTO find(UUID reservationId) {
+    public ReservationSnapshot find(UUID reservationId) {
         Reservation reservation = reservations.findById(reservationId)
                 .orElseThrow(() -> new ReservationNotFoundException(reservationId));
-        return ReservationResponseDTO.of(reservation,
-                seats.findByReservationId(reservationId), seats.databaseNow());
+        return ReservationSnapshot.builder()
+                .reservation(reservation)
+                .seats(seats.findByReservationId(reservationId))
+                .asOf(seats.databaseNow())
+                .build();
     }
 }

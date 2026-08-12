@@ -49,7 +49,7 @@ class PaymentControllerTest {
                 .andExpect(jsonPath("$.status").value("SUCCEEDED"))
                 .andExpect(jsonPath("$.amountMinor").value(24000))
                 .andReturn().getResponse().getContentAsString();
-        String paymentId = json.readTree(body).get("paymentId").asText();
+        String paymentId = json.readTree(body).get("paymentId").asString();
 
         charge().andExpect(status().isOk())
                 .andExpect(jsonPath("$.paymentId").value(paymentId));
