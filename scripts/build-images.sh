@@ -21,10 +21,20 @@ log "compiling (tests are run separately by ./gradlew build)"
 
 for service in booking-service payment-service; do
   image="${REGISTRY_HOST}/${service}:${VERSION}"
+  jar="${REPO_ROOT}/services/${service}/build/libs/${service}-${VERSION}.jar"
+  [[ -f "${jar}" ]] || die "expected ${jar} after the Gradle build"
+
   log "building ${image}"
   # The Dockerfile expects the jar to exist; it never runs Gradle itself, so the
   # build context stays one directory instead of the whole repository.
-  docker build --quiet --tag "${image}" "${REPO_ROOT}/services/${service}" >/dev/null
+  #
+  # The jar is named exactly rather than globbed. A stale jar from an earlier
+  # version left in build/libs makes build/libs/*.jar match twice, and Docker
+  # then copies both in alphabetical order, silently shipping whichever version
+  # string sorts last: 0.10.0 loses to 0.9.0.
+  docker build --quiet --tag "${image}" \
+    --build-arg "JAR_FILE=build/libs/${service}-${VERSION}.jar" \
+    "${REPO_ROOT}/services/${service}" >/dev/null
 
   log "pushing ${image}"
   # Docker treats localhost registries as insecure, so the self-signed
