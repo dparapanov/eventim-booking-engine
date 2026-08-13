@@ -16,8 +16,6 @@ public class SimulationFilter extends OncePerRequestFilter {
 
     private final Duration maxDelay;
 
-    // Written out rather than generated: Spring resolves @Value from constructor
-    // parameters, and Lombok would leave the annotation behind on the field.
     public SimulationFilter(@Value("${eventim.payment.max-simulated-delay}") Duration maxDelay) {
         this.maxDelay = maxDelay;
     }

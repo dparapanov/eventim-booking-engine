@@ -46,9 +46,6 @@ public class StuckCheckoutReconciler {
     }
 
     private void drive(UUID reservationId) {
-        // Claiming is what makes this safe with several replicas running: only one
-        // wins the conditional update, and winning is also what advances the
-        // attempt counter, so the ceiling below is reachable at all.
         boolean claimed = Boolean.TRUE.equals(tx.execute(status ->
                 reservations.claimForReconcile(reservationId, grace.toSeconds()) == 1));
         if (!claimed) {
@@ -68,7 +65,6 @@ public class StuckCheckoutReconciler {
             checkout.resume(reservationId);
             log.info("Reservation {} finished by the reconciler", reservationId);
         } catch (PaymentDeclinedException | SeatsLostException resolved) {
-            // Both are terminal outcomes, not failures: the saga reached a decision.
             log.info("Reservation {} resolved as {}", reservationId, resolved.getMessage());
         } catch (RuntimeException retryable) {
             log.warn("Reservation {} still stuck: {}", reservationId, retryable.getMessage());

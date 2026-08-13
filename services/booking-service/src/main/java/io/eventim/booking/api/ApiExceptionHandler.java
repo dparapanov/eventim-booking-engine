@@ -84,17 +84,6 @@ public class ApiExceptionHandler {
         return problem;
     }
 
-    /**
-     * Two requests whose seat sets overlap can be planned with different row-lock
-     * orders, and Postgres breaks the cycle by aborting one with 40P01. Nothing
-     * is written, so the caller can simply try again — a 409 says that, where the
-     * default 500 would suggest the service is broken.
-     *
-     * <p>Caught at the parent rather than DeadlockLoserDataAccessException: that
-     * subclass is deprecated in Spring 7, and the translator turns the driver's
-     * SQLTransactionRollbackException into this type anyway. It also covers a
-     * lock that could not be acquired, which wants the same answer.
-     */
     @ExceptionHandler(PessimisticLockingFailureException.class)
     ProblemDetail lockContention(PessimisticLockingFailureException exception) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,

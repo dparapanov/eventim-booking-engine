@@ -21,8 +21,6 @@ public class PaymentClient {
             @Value("${eventim.booking.payment.base-url}") String baseUrl,
             @Value("${eventim.booking.payment.connect-timeout}") Duration connectTimeout,
             @Value("${eventim.booking.payment.read-timeout}") Duration readTimeout) {
-        // Checkout is synchronous, so without a read timeout one hung provider
-        // holds a request thread until the container gives up on it.
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(connectTimeout);
         factory.setReadTimeout(readTimeout);
@@ -35,8 +33,6 @@ public class PaymentClient {
             return http.post()
                     .uri("/v1/payments")
                     .headers(headers -> {
-                        // Passed through so a slow or failing provider can be
-                        // reproduced from a single checkout call.
                         if (simulation.delayMs() != null) {
                             headers.add("X-Simulate-Delay-Ms", simulation.delayMs());
                         }
@@ -50,8 +46,6 @@ public class PaymentClient {
                     .retrieve()
                     .body(PaymentOutcomeDTO.class);
         } catch (RestClientException failed) {
-            // The outcome is unknown, not failed: the charge may well have been
-            // taken. This line is the only trace of it until the reconciler runs.
             log.warn("Charge for reservation {} did not complete: {}",
                     reservationId, failed.getMessage());
             throw new PaymentProviderException(

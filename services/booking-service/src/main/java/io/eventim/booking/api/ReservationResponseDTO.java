@@ -25,9 +25,6 @@ public record ReservationResponseDTO(
         List<SeatResponseDTO> seats = covered.stream()
                 .map(seat -> SeatResponseDTO.of(seat, snapshot.asOf()))
                 .toList();
-        // Expiry is a predicate here too. Reporting the stored status would have
-        // one payload claim the reservation is HELD while its seats already read
-        // AVAILABLE, which is the same lie the seat projection exists to avoid.
         ReservationStatus status = reservation.getStatus() == ReservationStatus.HELD
                 && reservation.getExpiresAt().isBefore(snapshot.asOf())
                         ? ReservationStatus.EXPIRED

@@ -38,8 +38,6 @@ public class CheckoutService {
         }
         Charge charge = claimed.get();
 
-        // Deliberately outside any transaction: a database transaction held across
-        // a network call would pin a connection for as long as the provider takes.
         PaymentOutcomeDTO outcome = payments.charge(
                 reservationId, charge.amountMinor(), charge.currency(), simulation);
 
@@ -64,13 +62,6 @@ public class CheckoutService {
                 PaymentSimulation.NONE));
     }
 
-    /**
-     * Gives up on a reservation the reconciler cannot finish, and deliberately
-     * lets the two invariants diverge: the seats go back on sale even though a
-     * charge may have succeeded. Inventory is enforced automatically and cannot
-     * be recovered by hand, whereas a stranded payment can — so the seats win,
-     * and NEEDS_ATTENTION is the trace a human follows to refund it.
-     */
     public void abandon(UUID reservationId, String reason) {
         tx.executeWithoutResult(status -> {
             if (reservations.abandon(reservationId, reason) == 1) {
@@ -84,8 +75,6 @@ public class CheckoutService {
             if (reservations.claimForCheckout(reservationId) == 1) {
                 return Optional.of(chargeFor(reservationId));
             }
-            // Read after the failed claim, never before: a stale read cannot tell
-            // an expired hold apart from a checkout another request just won.
             Reservation current = reservations.findById(reservationId)
                     .orElseThrow(() -> new ReservationNotFoundException(reservationId));
             if (current.getStatus() == ReservationStatus.CONFIRMED) {
@@ -113,8 +102,6 @@ public class CheckoutService {
 
         String paymentId = outcome.paymentId().toString();
         boolean booked = Boolean.TRUE.equals(tx.execute(status -> {
-            // The same predicate that acquired the seats now promotes them, so a
-            // hold that lapsed mid-payment simply matches nothing.
             if (seats.bookSeats(reservationId) != charge.seatCount()
                     || reservations.confirm(reservationId, paymentId) != 1) {
                 status.setRollbackOnly();
@@ -127,9 +114,6 @@ public class CheckoutService {
             return view(reservationId);
         }
 
-        // Zero rows means another actor already settled this reservation, quite
-        // possibly by confirming it. Refunding here would undo their booking and
-        // leave the seats BOOKED with the money handed back.
         boolean ours = Boolean.TRUE.equals(tx.execute(status ->
                 reservations.beginRefund(reservationId, paymentId) == 1));
         if (!ours) {

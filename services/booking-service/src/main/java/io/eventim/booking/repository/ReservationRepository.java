@@ -8,15 +8,6 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/**
- * Every transition names the state it may move from, so a caller that lost a
- * race updates zero rows instead of overwriting whoever won. A count of 0 means
- * someone else already settled this reservation, and the caller must stop.
- *
- * <p>The grace period is arithmetic done by the database, never by the JVM.
- * last_attempt_at is written with now(), so comparing it against a pod's own
- * clock would make the window mean different things on different replicas.
- */
 public interface ReservationRepository extends JpaRepository<Reservation, UUID> {
 
     @Modifying(clearAutomatically = true)
@@ -32,11 +23,6 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
             """, nativeQuery = true)
     int claimForCheckout(@Param("reservationId") UUID reservationId);
 
-    /**
-     * Takes ownership of one reconciliation attempt. Only one replica wins, and
-     * winning is what advances the attempt counter, so the ceiling is reachable
-     * and a permanently stuck row stops heading every batch.
-     */
     @Modifying(clearAutomatically = true)
     @Query(value = """
             UPDATE reservation
@@ -70,10 +56,6 @@ public interface ReservationRepository extends JpaRepository<Reservation, UUID> 
     int markFailed(@Param("reservationId") UUID reservationId,
                    @Param("reason") String reason);
 
-    /**
-     * The guard that stops a compensating refund from undoing a booking another
-     * actor just confirmed. Zero rows means do not touch the money.
-     */
     @Modifying(clearAutomatically = true)
     @Query(value = """
             UPDATE reservation

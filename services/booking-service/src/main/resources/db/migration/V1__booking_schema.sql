@@ -27,7 +27,6 @@ CREATE TABLE seat (
     row_label   text       NOT NULL,
     number      int        NOT NULL,
     price_minor bigint     NOT NULL,
-    -- varchar, not char: char(3) is bpchar in Postgres and space-pads its values.
     currency    varchar(3) NOT NULL,
     status      text       NOT NULL,
     held_by     uuid       REFERENCES reservation (id),

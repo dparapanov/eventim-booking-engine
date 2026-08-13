@@ -25,8 +25,6 @@ public class ReservationService {
     private final EventRepository events;
     private final Duration holdTtl;
 
-    // Written out rather than generated: Spring resolves @Value from constructor
-    // parameters, and Lombok would leave the annotation behind on the field.
     public ReservationService(SeatRepository seats,
                               ReservationRepository reservations,
                               ReservationSeatRepository reservationSeats,
@@ -58,8 +56,6 @@ public class ReservationService {
         Instant now = seats.databaseNow();
         Instant heldUntil = now.plus(holdTtl);
 
-        // Flushed, not just saved: seat.held_by references this row, so the insert
-        // has to reach the database before the claim below runs.
         Reservation reservation = reservations.saveAndFlush(Reservation.builder()
                 .id(UUID.randomUUID())
                 .eventId(eventId)
