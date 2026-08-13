@@ -77,6 +77,13 @@ final class BookingApi {
         return get(BOOKING + "/v1/reservations/" + reservationId);
     }
 
+    static Response charge(String reservationId, long amountMinor, String currency) {
+        return post(PAYMENT + "/v1/payments", Map.of(
+                "reservationId", reservationId,
+                "amountMinor", amountMinor,
+                "currency", currency), Map.of());
+    }
+
     static Response get(String url) {
         return send(HttpRequest.newBuilder(URI.create(url)).GET());
     }

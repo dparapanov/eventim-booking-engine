@@ -2,8 +2,10 @@ package io.eventim.e2e;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.eventim.e2e.BookingApi.Response;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -44,11 +46,29 @@ class ContentionE2ETest extends EnvironmentUp {
                 .hasSize(3);
     }
 
+    @Test
+    @DisplayName("50 concurrent charges for one reservation are answered as the same single charge")
+    void concurrentChargesChargeOnce() throws Exception {
+        String reservationId = UUID.randomUUID().toString();
+        int callers = 50;
+
+        List<Response> outcomes = allAtOnce(callers, caller ->
+                BookingApi.charge(reservationId, 24000, "EUR"));
+
+        assertThat(outcomes).filteredOn(response -> response.status() == 201).hasSize(1);
+        assertThat(outcomes).filteredOn(response -> response.status() == 200).hasSize(callers - 1);
+
+        String paymentId = outcomes.getFirst().text("paymentId");
+        assertThat(paymentId).isNotNull();
+        assertThat(outcomes).extracting(response -> response.text("paymentId"))
+                .containsOnly(paymentId);
+    }
+
     /** Releases every request at the same instant, so they genuinely contend. */
-    private static List<Integer> allAtOnce(int count, Attempt attempt) throws Exception {
+    private static <T> List<T> allAtOnce(int count, Attempt<T> attempt) throws Exception {
         ExecutorService pool = Executors.newFixedThreadPool(count);
         CountDownLatch startGun = new CountDownLatch(1);
-        List<Future<Integer>> pending = new ArrayList<>();
+        List<Future<T>> pending = new ArrayList<>();
         try {
             for (int i = 0; i < count; i++) {
                 int index = i;
@@ -59,8 +79,8 @@ class ContentionE2ETest extends EnvironmentUp {
             }
             startGun.countDown();
 
-            List<Integer> outcomes = new ArrayList<>();
-            for (Future<Integer> future : pending) {
+            List<T> outcomes = new ArrayList<>();
+            for (Future<T> future : pending) {
                 outcomes.add(future.get(90, TimeUnit.SECONDS));
             }
             return outcomes;
@@ -70,7 +90,7 @@ class ContentionE2ETest extends EnvironmentUp {
     }
 
     @FunctionalInterface
-    private interface Attempt {
-        int run(int index);
+    private interface Attempt<T> {
+        T run(int index);
     }
 }
