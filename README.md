@@ -47,6 +47,14 @@ kubectl get packagerepositories,packageinstalls,pods -n eventim   # what is depl
 curl -sk https://localhost:5001/v2/_catalog                       # what was published
 ```
 
+Both services share one Postgres server and a database each, so the seat table
+can be watched directly while requests are in flight:
+
+```bash
+kubectl exec -it -n eventim deploy/postgres -- psql -U eventim -d booking
+kubectl exec -it -n eventim deploy/postgres -- psql -U eventim -d payment
+```
+
 ## The API
 
 Three endpoints, as the brief specifies. A demo event with 40 seats is seeded by
