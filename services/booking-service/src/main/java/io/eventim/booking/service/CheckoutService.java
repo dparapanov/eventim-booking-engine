@@ -13,10 +13,12 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class CheckoutService {
 
@@ -104,6 +106,8 @@ public class CheckoutService {
                     seats.releaseSeats(reservationId);
                 }
             });
+            log.info("Reservation {} declined ({}), seats released",
+                    reservationId, outcome.failureReason());
             throw new PaymentDeclinedException(reservationId, outcome.failureReason());
         }
 
@@ -119,6 +123,7 @@ public class CheckoutService {
             return true;
         }));
         if (booked) {
+            log.info("Reservation {} confirmed with payment {}", reservationId, paymentId);
             return view(reservationId);
         }
 
@@ -131,6 +136,8 @@ public class CheckoutService {
             return view(reservationId);
         }
 
+        log.warn("Reservation {} lost its seats after payment {} succeeded, refunding",
+                reservationId, paymentId);
         finishRefund(reservationId);
         throw new SeatsLostException(reservationId);
     }

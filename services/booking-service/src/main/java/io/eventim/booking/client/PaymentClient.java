@@ -3,6 +3,7 @@ package io.eventim.booking.client;
 import java.time.Duration;
 import java.util.Map;
 import java.util.UUID;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Component;
@@ -10,6 +11,7 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 
 @Component
+@Slf4j
 public class PaymentClient {
 
     private final RestClient http;
@@ -48,6 +50,10 @@ public class PaymentClient {
                     .retrieve()
                     .body(PaymentOutcomeDTO.class);
         } catch (RestClientException failed) {
+            // The outcome is unknown, not failed: the charge may well have been
+            // taken. This line is the only trace of it until the reconciler runs.
+            log.warn("Charge for reservation {} did not complete: {}",
+                    reservationId, failed.getMessage());
             throw new PaymentProviderException(
                     "Charge for reservation " + reservationId + " did not complete", failed);
         }
@@ -61,6 +67,8 @@ public class PaymentClient {
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientException failed) {
+            log.warn("Refund for reservation {} did not complete: {}",
+                    reservationId, failed.getMessage());
             throw new PaymentProviderException(
                     "Refund for reservation " + reservationId + " did not complete", failed);
         }

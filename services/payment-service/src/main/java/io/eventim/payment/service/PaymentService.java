@@ -7,10 +7,12 @@ import io.eventim.payment.repository.PaymentRepository;
 import io.eventim.payment.repository.RefundRepository;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class PaymentService {
 
@@ -29,6 +31,8 @@ public class PaymentService {
         Payment stored = payments.findByReservationId(reservationId)
                 .orElseThrow(() -> new IllegalStateException(
                         "payment vanished after insert for reservation " + reservationId));
+        log.info("Charge for reservation {} {} as {}", reservationId,
+                inserted == 1 ? "recorded" : "replayed", stored.getStatus());
         return new Recorded<>(stored, inserted == 1);
     }
 
@@ -46,6 +50,8 @@ public class PaymentService {
         Refund stored = refunds.findByPaymentId(payment.getId())
                 .orElseThrow(() -> new IllegalStateException(
                         "refund vanished after insert for payment " + payment.getId()));
+        log.info("Refund for reservation {} {}", reservationId,
+                inserted == 1 ? "recorded" : "replayed");
         return new Recorded<>(stored, inserted == 1);
     }
 }
