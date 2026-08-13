@@ -15,8 +15,7 @@ require_docker
 
 stage "1/4  local OCI registry"
 # Carries both service images and imgpkg bundles. TLS is required, not polish:
-# kapp-controller fetches over HTTPS with no plain-HTTP fallback. See
-# docs/packaging.md.
+# kapp-controller fetches over HTTPS with no plain-HTTP fallback.
 if [[ ! -s "${REGISTRY_CA_CERT}" ]]; then
   mkdir -p "${REGISTRY_CERT_DIR}"
   openssl req -x509 -newkey rsa:4096 -sha256 -days 3650 -nodes \

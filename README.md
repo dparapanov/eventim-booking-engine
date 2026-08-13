@@ -11,9 +11,10 @@ inventory**, under traffic spikes, slow payments, and process failures.
 ./scripts/setup.sh
 ```
 
-One command, clean machine to a verified running stack in about three and a
-half minutes. It ends by proving the guarantee against the deployed cluster:
-fifty concurrent requests for a single seat, one `201`, forty-nine `409`s.
+One command, clean machine to a verified running stack — about three minutes
+once the base images are cached, longer the first time. It ends by proving the
+guarantee against the deployed cluster: fifty concurrent requests for a single
+seat, one `201`, forty-nine `409`s.
 
 ## Requirements
 
@@ -177,11 +178,10 @@ cluster and names the offending container if one is taken; override with
 
 ```
 services/          Spring Boot sources, one Gradle subproject each
+e2e/               tests that talk HTTP to the deployed cluster
 packages/          Carvel Package CRs, ytt templates, kbld config  (build-time)
 installs/          PackageInstall CRs and values                   (deploy-time)
 scripts/           setup.sh and the local platform lifecycle
-specs/             implementation plan and open decisions
-docs/              design notes and decision records
 ```
 
 The `packages/` and `installs/` split is the point of the exercise: the first is
@@ -204,8 +204,7 @@ so it can only reconcile artifacts that already exist in the registry.
 `kind load docker-image` is deliberately *not* used: kapp-controller fetches
 imgpkg bundles over a registry API, and a sideloaded image is invisible to it.
 That is why a registry exists from the very first script — and why it serves
-TLS, since kapp-controller's fetcher has no plain-HTTP mode. See
-[docs/packaging.md](docs/packaging.md).
+TLS, since kapp-controller's fetcher has no plain-HTTP mode.
 
 ## How the concurrency guarantee works
 
@@ -309,24 +308,19 @@ provider's own idempotency key makes the retry safe. That key would have to be
 derived from `reservationId` rather than randomly generated, or a retry after a
 crash presents a new key and is charged again.
 
-## Roadmap
+## Tests
 
-Full plan, decisions and cut list: [specs/plan.md](specs/plan.md).
+```bash
+./gradlew build            # 48 unit and integration tests, Testcontainers, no cluster
+./gradlew :e2e:e2eTest     # 10 end-to-end tests against whatever setup.sh deployed
+```
 
-| Phase | Scope | State |
-| --- | --- | --- |
-| 0 | Repo skeleton, Gradle build, local platform, verified Carvel loop | **done** |
-| 1 | Seat/reservation schema and the concurrency core | **done** |
-| 2 | Booking API: seats, reservations | **done** |
-| 3 | Payment API: payments, refunds, idempotency, simulation headers | **done** |
-| 4 | Checkout saga, compensation, reconciler | **done** |
-| 5 | Images (BUILD stage) | **done** |
-| 6 | Carvel packaging (PUBLISH + RECONCILE stages) | **done** |
-| 7 | setup.sh end to end | **done** |
-| 8 | Load and chaos testing, trade-off docs, demo | in progress |
+The service tests run against a real Postgres in Testcontainers, so the
+concurrency scenarios exercise actual row locks rather than mocks.
 
-The guarantee the assignment is graded on is already in place: seat acquisition
-is a single atomic conditional `UPDATE` whose affected-row count must equal the
-number of seats requested, with lazy expiry of stale holds, so correctness never
-depends on a background job being alive. A test drives 64 threads at one seat
-and asserts exactly one winner.
+The `e2e/` suite is deliberately a customer: plain `java.net.http`, no Spring, no
+Testcontainers, nothing but HTTP against the running cluster. It is what the
+in-process tests cannot show — fifty buyers rushing one seat spread across three
+booking replicas, fifty concurrent charges for one reservation across two payment
+replicas, and a provider outage that the reconciler finishes with nobody
+intervening.

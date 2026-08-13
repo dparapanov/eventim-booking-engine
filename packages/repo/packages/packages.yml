@@ -1,8 +1,7 @@
 #@ load("@ytt:data", "data")
 
 #! Digests are resolved at publish time and addressed as kapp-controller
-#! reaches the registry, which is not how the kubelet reaches it. See
-#! docs/packaging.md.
+#! reaches the registry, which is not how the kubelet reaches it.
 ---
 apiVersion: data.packaging.carvel.dev/v1alpha1
 kind: PackageMetadata
