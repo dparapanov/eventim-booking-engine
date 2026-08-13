@@ -38,9 +38,6 @@ for deployment in postgres booking-service payment-service; do
   kubectl rollout status "deploy/${deployment}" -n "${APP_NAMESPACE}" --timeout=5m
 done
 
-stage "VERIFY  end to end against the deployed stack"
-"${REPO_ROOT}/scripts/smoke-test.sh"
-
 printf '\n'
 ok "eventim-booking-engine ${VERSION} is deployed and answering"
 log "booking  http://localhost:${BOOKING_HOST_PORT}"

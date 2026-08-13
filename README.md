@@ -11,10 +11,17 @@ inventory**, under traffic spikes, slow payments, and process failures.
 ./scripts/setup.sh
 ```
 
-One command, clean machine to a verified running stack — about three minutes
-once the base images are cached, longer the first time. It ends by proving the
-guarantee against the deployed cluster: fifty concurrent requests for a single
-seat, one `201`, forty-nine `409`s.
+One command, clean machine to a running stack — about three minutes once the
+base images are cached, longer the first time. It builds the images, publishes
+them and the package bundles to a local registry, hands the cluster one digest,
+and waits for the rollouts.
+
+Then prove it against the deployed cluster — fifty concurrent requests for a
+single seat, one `201`, forty-nine `409`s:
+
+```bash
+./gradlew :e2e:e2eTest
+```
 
 ## Requirements
 
@@ -37,7 +44,7 @@ brew install ytt kbld kapp imgpkg vendir kctrl kind kubernetes-cli
 ./gradlew :services:booking-service:bootRun   # run it (starts Postgres too)
 
 ./scripts/cluster-up.sh          # registry + 3-node kind cluster + kapp-controller
-./scripts/setup.sh               # the full path: build, publish, reconcile, verify
+./scripts/setup.sh               # the full path: build, publish, reconcile
 ./scripts/cluster-down.sh        # tear the cluster down
 ```
 
