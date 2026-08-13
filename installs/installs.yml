@@ -12,9 +12,9 @@ spec:
     versionSelection:
       constraints: #@ data.values.version
 ---
-#! The one values Secret worth having: the package ships replicas: 2, and this
-#! overrides it without touching the package. That split — the author sets a
-#! default, the operator overrides it — is the point of packaging.
+#! Both replica counts are overridden here rather than edited into the packages:
+#! the author ships a default, the operator decides what this environment runs.
+#! That split is the point of packaging. Booking defaults to 2, payment to 1.
 apiVersion: v1
 kind: Secret
 metadata:
@@ -38,6 +38,14 @@ spec:
   - secretRef:
       name: booking-service-values
 ---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: payment-service-values
+  namespace: #@ data.values.namespace
+stringData:
+  values.yml: "replicas: 2\n"
+---
 apiVersion: packaging.carvel.dev/v1alpha1
 kind: PackageInstall
 metadata:
@@ -49,3 +57,6 @@ spec:
     refName: payment-service.eventim.io
     versionSelection:
       constraints: #@ data.values.version
+  values:
+  - secretRef:
+      name: payment-service-values
