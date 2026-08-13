@@ -12,10 +12,6 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/**
- * The guarantee the assignment is graded on, asserted over real HTTP against
- * whichever replica the load balancer happens to pick.
- */
 class ContentionE2ETest extends EnvironmentUp {
 
     @Test

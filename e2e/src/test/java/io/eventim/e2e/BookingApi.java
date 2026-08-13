@@ -54,7 +54,7 @@ final class BookingApi {
                 .toList();
         if (free.size() < count) {
             throw new IllegalStateException("only " + free.size() + " seats free, needed " + count
-                    + " — reset the demo data (see docs/cheatsheet.md)");
+                    + " — reset the seat table to AVAILABLE");
         }
         return free;
     }

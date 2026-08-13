@@ -40,9 +40,6 @@ brew install ytt kbld kapp imgpkg vendir kctrl kind kubernetes-cli
 ./scripts/cluster-down.sh        # tear the cluster down
 ```
 
-Full command reference, including database access and the demo
-scenarios: [docs/cheatsheet.md](docs/cheatsheet.md).
-
 Two commands worth knowing when something looks wrong:
 
 ```bash
